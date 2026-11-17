@@ -80,9 +80,17 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
 
       <div className="flex flex-col gap-6">
         <p className="text-sm text-muted">
-          Código de acesso para baixar:{" "}
-          <Badge variant={venue.accessCodeRequired ? "default" : "outline"}>
-            {venue.accessCodeRequired ? "Exigido" : "Desligado"}
+          Download:{" "}
+          <Badge
+            variant={
+              venue.accessCodeRequired || venue.requireDownloadPayment ? "default" : "outline"
+            }
+          >
+            {venue.accessCodeRequired
+              ? "Código de acesso"
+              : venue.requireDownloadPayment
+                ? "Pagamento online"
+                : "Grátis"}
           </Badge>
         </p>
 

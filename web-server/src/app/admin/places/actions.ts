@@ -61,14 +61,20 @@ export async function updateVenueAction(
   if (!name || name.length > 120) return { error: "Indique o nome do place (até 120 caracteres)." };
 
   const accessCodeRequired = formData.get("accessCodeRequired") === "on";
+  const requireDownloadPayment = formData.get("requireDownloadPayment") === "on";
+  // Um modo de download por place: codigo na receção OU pagamento online (nao os dois).
+  if (accessCodeRequired && requireDownloadPayment) {
+    return { error: "Escolha um só modo de download: código de acesso ou pagamento online." };
+  }
   const updated = await db
     .update(venue)
-    .set({ name, accessCodeRequired })
+    .set({ name, accessCodeRequired, requireDownloadPayment })
     .where(eq(venue.id, venueId))
     .returning({ id: venue.id });
   if (updated.length === 0) return { error: "Place não encontrado." };
   revalidatePath("/admin/places");
   revalidatePath(`/admin/places/${venueId}`);
+  revalidatePath(`/replays/${venueId}`, "layout");
   redirect(`/admin/places/${venueId}`);
 }
 
@@ -82,10 +88,15 @@ export async function createCourtAction(
   const name = field(formData, "name");
   const sport = parseSport(field(formData, "sport"));
   if (!ID_PATTERN.test(id)) return { error: ID_ERROR };
-  if (!name || name.length > 120) return { error: "Indique o nome da quadra (até 120 caracteres)." };
+  if (!name || name.length > 120)
+    return { error: "Indique o nome da quadra (até 120 caracteres)." };
   if (!sport) return { error: "Escolha o esporte padrão." };
 
-  const [exists] = await db.select({ id: venue.id }).from(venue).where(eq(venue.id, venueId)).limit(1);
+  const [exists] = await db
+    .select({ id: venue.id })
+    .from(venue)
+    .where(eq(venue.id, venueId))
+    .limit(1);
   if (!exists) return { error: "Place não encontrado." };
 
   try {
@@ -108,7 +119,8 @@ export async function updateCourtAction(
   await requireAdmin();
   const name = field(formData, "name");
   const sport = parseSport(field(formData, "sport"));
-  if (!name || name.length > 120) return { error: "Indique o nome da quadra (até 120 caracteres)." };
+  if (!name || name.length > 120)
+    return { error: "Indique o nome da quadra (até 120 caracteres)." };
   if (!sport) return { error: "Escolha o esporte padrão." };
 
   const updated = await db

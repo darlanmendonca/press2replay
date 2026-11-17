@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { PaymentInfo } from "./download-modal";
 import { ReplayCard } from "./replay-card";
 
 type Angle = {
@@ -19,16 +20,23 @@ export function MomentCard({
   venueId,
   courtId,
   locked = false,
+  payment,
+  unlockedIds = [],
 }: {
   createdAt: string;
   angles: Angle[];
+  // Place com codigo de acesso: o replay so baixa depois de digitar o codigo.
   venueId?: string;
   courtId?: string;
   locked?: boolean;
+  // Place com cobranca; `unlockedIds` = replays ja comprados neste dispositivo.
+  payment?: PaymentInfo;
+  unlockedIds?: string[];
 }) {
   const [selected, setSelected] = useState(0);
   const angle = angles[selected] ?? angles[0];
   if (!angle) return null;
+  const unlocked = unlockedIds.includes(angle.id);
 
   return (
     <div>
@@ -58,6 +66,8 @@ export function MomentCard({
         venueId={venueId}
         courtId={courtId}
         locked={locked}
+        payment={unlocked ? undefined : payment}
+        purchased={Boolean(payment) && unlocked}
       />
     </div>
   );

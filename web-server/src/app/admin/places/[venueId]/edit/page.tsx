@@ -32,7 +32,14 @@ async function EditVenueContent({
         description={<span className="font-mono text-sm">{venue.id}</span>}
         back={{ href: `/admin/places/${venue.id}`, label: venue.name }}
       />
-      <VenueForm venue={{ id: venue.id, name: venue.name, accessCodeRequired: venue.accessCodeRequired }} />
+      <VenueForm
+        venue={{
+          id: venue.id,
+          name: venue.name,
+          accessCodeRequired: venue.accessCodeRequired,
+          requireDownloadPayment: venue.requireDownloadPayment,
+        }}
+      />
     </>
   );
 }
