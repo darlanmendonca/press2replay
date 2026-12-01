@@ -95,6 +95,7 @@ Endpoints (porta `3000` por padrão):
 | `GET /health` | Liveness: `{"ok": true}`. |
 | `GET /status` | Estado do ingest, chunks em disco e se o stream está ao vivo. |
 | `POST /replay/:courtId` | Dispara todas as câmeras da quadra (um momento, com um replay por ângulo): cada uma corta a janela do lance e sobe o seu `.mp4` e `.jpg` (`output/{courtId}/{cameraId}/` se o upload falha). `POST /replay` só com uma quadra. |
+| `POST /replay/:courtId/:cameraId` | Dispara só essa câmera da quadra (botão por câmera): um momento com um ângulo. |
 
 Principais variáveis (`.env`, defaults em `edge-server/src/config.ts`):
 

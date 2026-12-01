@@ -89,6 +89,14 @@ funciona com **uma** quadra (mesmo com várias câmeras nela); com várias quadr
 responde `400` em vez de adivinhar. Cada câmera é independente: uma parada não
 afeta as outras, e botões apertados ao mesmo tempo geram replays separados.
 
+**Botão de uma câmera só** — quando a quadra tem um botão por câmera (futebol com
+2 ângulos, por exemplo), o botão chama `POST /replay/{courtId}/{cameraId}`: só essa
+câmera corta e sobe, como um momento de um ângulo. O `cameraId` tem de ser o do
+`cameras.json`. Responde igual à rota da quadra; `404` se a quadra não existe
+(`UNKNOWN_COURT`) ou não tem essa câmera (`UNKNOWN_CAMERA`, com a lista das que
+existem). Dois botões da mesma quadra que não usam esta rota disparam os dois a
+quadra inteira.
+
 **Pastas**: `chunks/{courtId}/{cameraId}` e `output/{courtId}/{cameraId}`, com o
 teto de retenção por câmera.
 
@@ -204,6 +212,9 @@ npm run typecheck
   responder, de propósito (ver seção "Como funciona"). `503` se **todas** as
   câmeras da quadra estiverem paradas (uma só parada não impede o momento),
   `404` se a quadra não tem câmera aqui.
+- `POST /replay/:courtId/:cameraId` — o mesmo, mas só para essa câmera (botão por
+  câmera). `404` (`UNKNOWN_COURT` / `UNKNOWN_CAMERA`) se a quadra ou a câmera não
+  existem neste edge.
 - `POST /replay` — atalho do edge de uma quadra só; com várias quadras
   responde `400`.
 

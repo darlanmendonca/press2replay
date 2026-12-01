@@ -84,6 +84,7 @@ Disparar um replay de teste (como se carregassem no botão):
 ```bash
 curl -s -X POST localhost:3000/replay             # uma câmera
 curl -s -X POST localhost:3000/replay/1           # quadra 1 (todas as câmeras dela)
+curl -s -X POST localhost:3000/replay/1/cam1      # só a câmera cam1 da quadra 1 (botão por câmera)
 ```
 
 ## Mudar a configuração do edge

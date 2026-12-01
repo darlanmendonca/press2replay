@@ -74,6 +74,33 @@ async function respondWithMoment(courtId: string, cameras: Camera[], res: Respon
   res.status(status).json({ ok: succeeded > 0, courtId, momentId, cameras: results });
 }
 
+// Botao de UMA camera (quadras com varios botoes, um por camera): so essa camera
+// corta e sobe o replay, como um momento de um angulo so.
+replayRouter.post('/replay/:courtId/:cameraId', async (req, res) => {
+  const { courtId, cameraId } = req.params;
+  const courtCameras = getCameras(courtId);
+  if (courtCameras.length === 0) {
+    res.status(404).json({
+      ok: false,
+      error: `a quadra "${courtId}" nao tem camera neste edge`,
+      code: 'UNKNOWN_COURT',
+      courts: getCourtIds(),
+    });
+    return;
+  }
+  const camera = courtCameras.find((candidate) => candidate.cameraId === cameraId);
+  if (!camera) {
+    res.status(404).json({
+      ok: false,
+      error: `a quadra "${courtId}" nao tem a camera "${cameraId}" neste edge`,
+      code: 'UNKNOWN_CAMERA',
+      cameras: courtCameras.map((candidate) => candidate.cameraId),
+    });
+    return;
+  }
+  await respondWithMoment(courtId, [camera], res);
+});
+
 // O botao de cada quadra chama a rota da propria quadra.
 replayRouter.post('/replay/:courtId', async (req, res) => {
   const cameras = getCameras(req.params.courtId);
