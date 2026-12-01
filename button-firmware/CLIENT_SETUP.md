@@ -17,11 +17,18 @@ Guia para ligar e configurar um botão num local. O botão chega já com o firmw
 | Nome e senha do **Wi-Fi 2,4 GHz** do local | `Clube-Wifi` | com o cliente. O ESP32 **não liga a 5 GHz** |
 | **Endereço do edge** (o Raspberry) | `192.168.1.57` ou `p2r-edge-clube.local` | no Pi: `hostname -I`; ou na lista de dispositivos do router |
 | **Id da quadra** deste botão | `1` | admin do web-server, no local, na quadra |
+| **Id da câmera** deste botão (opcional) | `cam1` | o `cameraId` no `cameras.json` do Pi. Vazio: dispara todas as câmeras da quadra |
 
 - Se puderes, **reserva o IP** do Pi no router do cliente: assim não muda. Sem acesso ao
   router, usa o **nome** `.local` do Pi (`p2r-edge-<local>.local`), que acompanha o Pi
   mesmo que o IP mude.
 - Cada botão tem o seu id de quadra. Dois botões da mesma quadra usam o mesmo id.
+- **Um botão por câmera** (futebol com 2 ângulos, por exemplo): preenche também o **id da
+  câmera** (`cam1` num botão, `cam2` no outro): cada um dispara só a sua câmera. Tem de ser
+  igual ao `cameraId` do `cameras.json`, senão o edge responde 404 e o botão dá 6 piscadas.
+  Com o campo vazio (padel, 1 câmera) o botão dispara a quadra toda. Etiqueta cada botão com a
+  quadra e a câmera: o `XXXX` do Wi-Fi não as diz. Precisa do edge com a rota
+  `POST /replay/<quadra>/<câmera>` (atualiza sozinho pela `main`).
 - O botão e o Pi têm de estar **na mesma rede**.
 
 ## Primeira vez: configurar
@@ -39,6 +46,7 @@ Guia para ligar e configurar um botão num local. O botão chega já com o firmw
    - **Senha do Wi-Fi**.
    - **Endereço do edge**: o IP ou o nome `.local` do Pi.
    - **Id da quadra**.
+   - **Id da câmera** (opcional): só se este botão for de uma câmera em concreto.
 5. Carrega em **Guardar e reiniciar**. O botão reinicia e liga-se à rede do local (o LED
    pisca enquanto liga).
 

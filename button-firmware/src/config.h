@@ -8,8 +8,9 @@ struct Config {
   String password;  // senha desse Wi-Fi
   String edge;      // endereco do edge: IP ou nome .local, com ":porta" opcional
   String court;     // id da quadra deste botao (o mesmo do admin e do edge)
+  String camera;    // id da camera deste botao (opcional); vazio = dispara a quadra toda
 };
 
-// true se a configuracao esta completa (tem Wi-Fi, edge e quadra).
+// true se a configuracao esta completa (tem Wi-Fi, edge e quadra; a camera e opcional).
 bool loadConfig(Config& config);
 void saveConfig(const Config& config);

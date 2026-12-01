@@ -3,9 +3,10 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include "config.h"
+#include "led.h"
 #include "portal.h"
 
-// Botao do Press2Replay: ao premir, faz POST /replay/{courtId} no edge.
+// Botao do Press2Replay: ao premir, faz POST /replay/{courtId}[/{cameraId}] no edge.
 //
 // Contacto: um lado no GPIO 4 e o outro no GND, com pull-up interno.
 //  - NC (abre ao premir, o bloco NYAE-102): solto = LOW, premido = HIGH.
@@ -16,7 +17,6 @@
 // premido durante PORTAL_HOLD_MS.
 constexpr uint8_t BUTTON_PIN = 4;
 constexpr bool PRESSED_LEVEL = HIGH;  // NC. Trocar para LOW com um bloco NO.
-constexpr uint8_t LED_PIN = 2;        // LED azul do devkit
 
 constexpr uint32_t DEBOUNCE_MS = 30;
 constexpr uint32_t BOOT_SETTLE_MS = 500;    // o pino oscila ao arrancar: nao conta
@@ -39,9 +39,9 @@ bool isPressed() { return digitalRead(BUTTON_PIN) == PRESSED_LEVEL; }
 
 void blink(uint8_t times, uint16_t ms) {
   for (uint8_t i = 0; i < times; i++) {
-    digitalWrite(LED_PIN, HIGH);
+    ledSet(true);
     delay(ms);
-    digitalWrite(LED_PIN, LOW);
+    ledSet(false);
     delay(ms);
   }
 }
@@ -51,15 +51,15 @@ bool heldAtBoot() {
   if (!isPressed()) return false;
   const uint32_t start = millis();
   while (isPressed()) {
-    digitalWrite(LED_PIN, (millis() / 100) % 2);
+    ledSet((millis() / 100) % 2);
     if (millis() - start >= PORTAL_HOLD_MS) {
-      digitalWrite(LED_PIN, HIGH);
+      ledSet(true);
       while (isPressed()) delay(10);  // espera soltar antes de abrir o portal
       return true;
     }
     delay(10);
   }
-  digitalWrite(LED_PIN, LOW);
+  ledSet(false);
   return false;
 }
 
@@ -70,10 +70,10 @@ bool connectWifi() {
   WiFi.begin(config.ssid.c_str(), config.password.c_str());
   const uint32_t start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_TIMEOUT_MS) {
-    digitalWrite(LED_PIN, !digitalRead(LED_PIN));
+    ledToggle();
     delay(250);
   }
-  digitalWrite(LED_PIN, LOW);
+  ledSet(false);
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("wifi: falhou");
     return false;
@@ -112,8 +112,9 @@ void sendReplay() {
     blink(6, 80);
     return;
   }
-  const String url = "http://" + host + ":" + port + "/replay/" + config.court;
-  digitalWrite(LED_PIN, HIGH);
+  String url = "http://" + host + ":" + port + "/replay/" + config.court;
+  if (config.camera.length()) url += "/" + config.camera;
+  ledSet(true);
   HTTPClient http;
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.begin(url);
@@ -121,7 +122,7 @@ void sendReplay() {
   Serial.printf("replay: POST %s -> %d\n", url.c_str(), code);
   if (code > 0) Serial.println(http.getString());
   http.end();
-  digitalWrite(LED_PIN, LOW);
+  ledSet(false);
   if (code >= 200 && code < 300) {
     blink(3, 300);
   } else {
@@ -144,15 +145,15 @@ void onPress() {
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
-  pinMode(LED_PIN, OUTPUT);
+  ledInit();
   delay(BOOT_SETTLE_MS);
   Serial.printf("p2r-button: a arrancar (id %s)\n", deviceId().c_str());
 
   const bool configured = loadConfig(config);
   if (!configured || heldAtBoot()) runPortal(config);
 
-  Serial.printf("config: wifi \"%s\", edge \"%s\", quadra \"%s\"\n", config.ssid.c_str(),
-                config.edge.c_str(), config.court.c_str());
+  Serial.printf("config: wifi \"%s\", edge \"%s\", quadra \"%s\", camera \"%s\"\n", config.ssid.c_str(),
+                config.edge.c_str(), config.court.c_str(), config.camera.c_str());
   stableState = lastReading = digitalRead(BUTTON_PIN);
   connectWifi();
   Serial.println("p2r-button: pronto");

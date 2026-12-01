@@ -1,4 +1,5 @@
 #include "portal.h"
+#include "led.h"
 #include <DNSServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -6,7 +7,6 @@
 
 namespace {
 
-constexpr uint8_t LED_PIN = 2;
 constexpr uint32_t PORTAL_TIMEOUT_MS = 10UL * 60 * 1000;
 const IPAddress AP_IP(192, 168, 4, 1);
 
@@ -83,6 +83,10 @@ String page(const String& message = "") {
       "<label>Id da quadra</label>"
       "<input name=\"court\" required maxlength=\"64\" pattern=\"[A-Za-z0-9_\\-]+\" autocapitalize=\"none\" value=\"" +
       escapeHtml(current.court) + "\"><small>O mesmo id da quadra no admin (ex.: 1)</small>"
+      "<label>Id da camera (opcional)</label>"
+      "<input name=\"camera\" maxlength=\"64\" pattern=\"[A-Za-z0-9_\\-]*\" autocapitalize=\"none\" value=\"" +
+      escapeHtml(current.camera) + "\"><small>O mesmo cameraId do cameras.json (ex.: cam1). "
+      "Vazio: o botao dispara todas as cameras da quadra</small>"
       "<button type=\"submit\">Guardar e reiniciar</button></form></main></body></html>";
   return html;
 }
@@ -93,14 +97,17 @@ void handleSave() {
   next.password = server.arg("pass");
   next.edge = server.arg("edge");
   next.court = server.arg("court");
+  next.camera = server.arg("camera");
   next.ssid.trim();
   next.edge.trim();
   next.court.trim();
+  next.camera.trim();
 
-  if (next.ssid.isEmpty() || next.edge.isEmpty() || !validId(next.court)) {
+  if (next.ssid.isEmpty() || next.edge.isEmpty() || !validId(next.court) ||
+      (next.camera.length() && !validId(next.camera))) {
     current = next;
     server.send(400, "text/html; charset=utf-8",
-                page("Preencha a rede, o endereco do edge e um id de quadra valido (letras, numeros, - e _)."));
+                page("Preencha a rede, o endereco do edge e ids validos (letras, numeros, - e _)."));
     return;
   }
   if (next.password.isEmpty() && next.ssid == current.ssid) next.password = current.password;
@@ -154,7 +161,7 @@ String deviceId() {
     server.handleClient();
     // Dois piscares rapidos a cada 2 s: "estou em modo de configuracao".
     const uint32_t phase = millis() % 2000;
-    digitalWrite(LED_PIN, (phase < 120 || (phase > 240 && phase < 360)) ? HIGH : LOW);
+    ledSet(phase < 120 || (phase > 240 && phase < 360));
     delay(2);
   }
   Serial.println("portal: tempo esgotado, a reiniciar");

@@ -150,6 +150,9 @@ Pontos em aberto:
     instante de clique, em paralelo, um `momentId` UUID), cada uma sobe e registra
     o seu replay; 200 se ao menos uma câmera gerou (as falhas vêm listadas), 503
     só se todas estavam paradas, 500 nos outros casos, 404 se não há câmera;
+    `POST /replay/:courtId/:cameraId` dispara só essa câmera (botão por câmera;
+    404 `UNKNOWN_COURT`/`UNKNOWN_CAMERA`); o botão tem o campo opcional "Id da
+    câmera" no portal (vazio = quadra toda).
     `POST /replay` só com uma quadra, senão 400. `GET /status` devolve
     `{ cameras: [...] }` e há `/status/:courtId`. Config inválida derruba o boot.
     Câmeras ficam **só no edge** (sem cadastro no admin: o `cameraId` só tem o

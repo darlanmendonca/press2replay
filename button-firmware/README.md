@@ -1,7 +1,9 @@
 # Botão de replay (ESP32)
 
-Firmware do botão da quadra. Ao premir, faz `POST http://<edge>:3000/replay/<quadra>`,
-que é o mesmo pedido do `sim:button` do edge. Instalar e configurar num cliente:
+Firmware do botão da quadra. Ao premir, faz `POST http://<edge>:3000/replay/<quadra>`
+(dispara todas as câmeras da quadra) ou, se o botão tem o **id da câmera** configurado,
+`POST http://<edge>:3000/replay/<quadra>/<câmera>` (só essa câmera). O primeiro é o
+mesmo pedido do `sim:button` do edge. Instalar e configurar num cliente:
 `CLIENT_SETUP.md`.
 
 ## Hardware
@@ -11,6 +13,10 @@ que é o mesmo pedido do `sim:button` do edge. Instalar e configurar num cliente
   resistência). O contacto do botão actual é **NC** (bloco Tracon NYAE-102, parafusos `1` e `2`).
   Com um bloco **NO** (NYAE-101), trocar `PRESSED_LEVEL` para `LOW` em `src/main.cpp`.
 - O LED azul da placa (GPIO 2) dá o feedback.
+- **ESP32-S3** (testado com a ESP32-S3 Super Mini, 4 MB de flash, porta `usbmodem`): ambiente
+  `esp32s3`. O feedback usa o LED RGB da placa (`GPIO 48`, `LED_PIN_NUM` no `platformio.ini`).
+  Nessa placa os furos do lado esquerdo (`1` a `7`) vêm sem pinos: ou se solda um pino no `4`,
+  ou se muda o pino do botão. O `GPIO 4` está fixo em `BUTTON_PIN` (`src/main.cpp`).
 
 ## Compilar e enviar
 
@@ -18,12 +24,20 @@ Precisa do [PlatformIO](https://platformio.org) (`brew install platformio`).
 
 ```bash
 cd button-firmware
-pio run                                              # compila
+pio run                                              # compila (ESP32 clássico, o padrão)
 pio run -t upload --upload-port /dev/cu.usbserial-*  # envia (ver a porta com: ls /dev/cu.*)
+
+pio run -e esp32s3                                   # ESP32-S3
+pio run -e esp32s3 -t upload --upload-port /dev/cu.usbmodem*
 ```
 
-A placa tem de estar ligada por um cabo USB **de dados**. Não há nada para configurar no código:
-Wi-Fi, endereço do edge e quadra são preenchidos pelo portal e ficam na flash do ESP32.
+Não use a imagem de um ambiente na placa do outro: um ESP32 clássico não arranca com a imagem
+do S3, e vice-versa (o chip aparece com `esptool.py chip_id`).
+
+A placa tem de estar ligada por um cabo USB **de dados**. Se a porta aparecer como ocupada
+(`Resource busy`), repita o comando. Não há nada para configurar no código:
+Wi-Fi, endereço do edge, quadra e câmera são preenchidos pelo portal e ficam na flash do ESP32.
+Regravar o firmware não apaga essa configuração.
 
 ## Como funciona
 

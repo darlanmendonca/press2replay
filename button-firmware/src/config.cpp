@@ -12,6 +12,7 @@ bool loadConfig(Config& config) {
   config.password = prefs.getString("pass", "");
   config.edge = prefs.getString("edge", "");
   config.court = prefs.getString("court", "");
+  config.camera = prefs.getString("camera", "");
   prefs.end();
   return config.ssid.length() && config.edge.length() && config.court.length();
 }
@@ -23,5 +24,6 @@ void saveConfig(const Config& config) {
   prefs.putString("pass", config.password);
   prefs.putString("edge", config.edge);
   prefs.putString("court", config.court);
+  prefs.putString("camera", config.camera);
   prefs.end();
 }
