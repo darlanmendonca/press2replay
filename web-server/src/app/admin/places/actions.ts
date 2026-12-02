@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { court, venue } from "@/db/schema";
+import { flagsOf, isDownloadMode } from "@/lib/download-mode";
 import { generateEdgeKey, hashEdgeKey } from "@/lib/edge-auth";
 import { parseSport } from "@/lib/sports";
 import { ID_PATTERN } from "@/lib/storage";
@@ -60,15 +61,11 @@ export async function updateVenueAction(
   const name = field(formData, "name");
   if (!name || name.length > 120) return { error: "Indique o nome do place (até 120 caracteres)." };
 
-  const accessCodeRequired = formData.get("accessCodeRequired") === "on";
-  const requireDownloadPayment = formData.get("requireDownloadPayment") === "on";
-  // Um modo de download por place: codigo na receção OU pagamento online (nao os dois).
-  if (accessCodeRequired && requireDownloadPayment) {
-    return { error: "Escolha um só modo de download: código de acesso ou pagamento online." };
-  }
+  const mode = field(formData, "downloadMode");
+  if (!isDownloadMode(mode)) return { error: "Escolha como os replays são baixados." };
   const updated = await db
     .update(venue)
-    .set({ name, accessCodeRequired, requireDownloadPayment })
+    .set({ name, ...flagsOf(mode) })
     .where(eq(venue.id, venueId))
     .returning({ id: venue.id });
   if (updated.length === 0) return { error: "Place não encontrado." };

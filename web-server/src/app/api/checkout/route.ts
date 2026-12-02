@@ -51,6 +51,11 @@ export async function POST(request: NextRequest) {
   const base = process.env.APP_URL ?? request.nextUrl.origin;
   const back = `${base}/replays/${venueId}/${courtId}`;
 
+  // Stripe Tax Basic: o preco ja inclui o IVA (tax_behavior "inclusive") e o Stripe
+  // calcula o imposto dentro dele. Exige o Stripe Tax ativo no Dashboard (morada fiscal e
+  // registo de IVA). `STRIPE_TAX_ENABLED=false` desliga isto (ex.: conta de teste sem Tax).
+  const tax = process.env.STRIPE_TAX_ENABLED !== "false";
+
   let session;
   try {
     session = await getStripe().checkout.sessions.create({
@@ -62,7 +67,10 @@ export async function POST(request: NextRequest) {
           price_data: {
             currency: CURRENCY,
             unit_amount: amountCents,
+            ...(tax && { tax_behavior: "inclusive" as const }),
             product_data: {
+              // Servicos prestados por via eletronica (conteudo digital).
+              ...(tax && { tax_code: "txcd_10000000" }),
               name: plan === "single" ? "Download de replay" : "Pacote de replays",
               description:
                 plan === "single"
@@ -72,6 +80,7 @@ export async function POST(request: NextRequest) {
           },
         },
       ],
+      ...(tax && { automatic_tax: { enabled: true } }),
       metadata: { purchaseId },
       payment_intent_data: { metadata: { purchaseId } },
       success_url: `${back}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,

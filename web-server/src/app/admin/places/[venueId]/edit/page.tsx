@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { downloadModeOf } from "@/lib/download-mode";
 import { requireAdmin } from "@/lib/session";
 import { ID_PATTERN } from "@/lib/storage";
 import { getVenue } from "@/lib/venues";
@@ -36,8 +37,7 @@ async function EditVenueContent({
         venue={{
           id: venue.id,
           name: venue.name,
-          accessCodeRequired: venue.accessCodeRequired,
-          requireDownloadPayment: venue.requireDownloadPayment,
+          downloadMode: downloadModeOf(venue),
         }}
       />
     </>

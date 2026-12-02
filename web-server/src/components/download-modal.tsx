@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
-import { formatPrice, PACK_PRICE_CENTS, SINGLE_PRICE_CENTS, type DownloadPlan } from "@/lib/pricing";
+import {
+  formatPrice,
+  PACK_PRICE_CENTS,
+  SINGLE_PRICE_CENTS,
+  type DownloadPlan,
+} from "@/lib/pricing";
 
 export type PaymentInfo = { venueId: string; courtId: string; replayCount: number };
 
@@ -114,8 +119,8 @@ export function DownloadModal({
             title="Pacote completo"
             detail={
               payment.replayCount > 1
-                ? `Todos os ${payment.replayCount} replays desta quadra, e os das próximas horas`
-                : "Todos os replays desta quadra, e os das próximas horas"
+                ? `Todos os ${payment.replayCount} replays desta quadra, e os das próximas horas. Compensa a partir de 4 vídeos`
+                : "Todos os replays desta quadra, e os das próximas horas. Compensa a partir de 4 vídeos"
             }
             price={PACK_PRICE_CENTS}
             highlight
@@ -133,8 +138,8 @@ export function DownloadModal({
             className="mt-0.5 size-4 shrink-0 accent-brand"
           />
           <span>
-            Aceito o acesso imediato ao conteúdo digital e que, ao fazê-lo, perco o direito de
-            livre resolução de 14 dias.
+            Aceito o acesso imediato ao conteúdo digital e que, ao fazê-lo, perco o direito de livre
+            resolução de 14 dias.
           </span>
         </label>
 
@@ -181,7 +186,9 @@ function PlanButton({
     >
       <span>
         <span className="block font-bold">{title}</span>
-        <span className="block text-sm text-muted">{loading ? "A abrir o pagamento…" : detail}</span>
+        <span className="block text-sm text-muted">
+          {loading ? "A abrir o pagamento…" : detail}
+        </span>
       </span>
       <span className="text-lg font-extrabold text-brand">{formatPrice(price)}</span>
     </button>
