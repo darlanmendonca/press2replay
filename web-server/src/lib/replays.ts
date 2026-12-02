@@ -1,7 +1,8 @@
 import "server-only";
-import { and, desc, eq, gt, lt } from "drizzle-orm";
+import { and, desc, eq, gt, lt, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { replay } from "@/db/schema";
+import { BRANDING_TIMEOUT_MINUTES } from "@/lib/branding-config";
 import { listObjectsUploadedBefore, removeObjects } from "@/lib/storage";
 
 const MINUTE_MS = 60_000;
@@ -16,6 +17,18 @@ export function expiryFrom(createdAt: Date) {
   return new Date(createdAt.getTime() + REPLAY_TTL_MINUTES * MINUTE_MS);
 }
 
+// Visivel ao publico: ainda no TTL e NAO a espera dos logos dos patrocinadores
+// (brandingStatus "pending"), a menos que a espera ja tenha passado do limite (a
+// funcao que o processava morreu: serve-se o original). TODA leitura de replays
+// para o publico, para a contagem do staff e para o download usa este filtro.
+export function visibleReplay(now = new Date()) {
+  const cutoff = new Date(now.getTime() - BRANDING_TIMEOUT_MINUTES * MINUTE_MS);
+  return and(
+    gt(replay.expiresAt, now),
+    or(ne(replay.brandingStatus, "pending"), lt(replay.createdAt, cutoff)),
+  );
+}
+
 // Replays da quadra (dentro do local) ainda dentro do TTL (ultimas 2h), do mais
 // novo pro mais antigo.
 export async function listRecentReplays(venueId: string, courtId: string, now = new Date()) {
@@ -26,7 +39,7 @@ export async function listRecentReplays(venueId: string, courtId: string, now = 
       and(
         eq(replay.venueId, venueId),
         eq(replay.courtId, courtId),
-        gt(replay.expiresAt, now),
+        visibleReplay(now),
       ),
     )
     .orderBy(desc(replay.createdAt));
@@ -37,7 +50,7 @@ export async function getActiveReplay(id: string, now = new Date()) {
   const [row] = await db
     .select()
     .from(replay)
-    .where(and(eq(replay.id, id), gt(replay.expiresAt, now)))
+    .where(and(eq(replay.id, id), visibleReplay(now)))
     .limit(1);
   return row ?? null;
 }

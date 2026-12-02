@@ -1,11 +1,17 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { db } from "@/db";
 import { replay } from "@/db/schema";
+import { brandReplay } from "@/lib/branding";
 import { authenticateEdge } from "@/lib/edge-auth";
 import { expiryFrom } from "@/lib/replays";
+import { countSponsors } from "@/lib/sponsors";
 import { parseSport, SPORTS } from "@/lib/sports";
 import { ID_PATTERN, spritePathname, statObject, videoPathname } from "@/lib/storage";
 import { getCourt } from "@/lib/venues";
+
+// O burn-in dos logos corre em `after()`, depois de responder ao edge (a resposta
+// continua imediata). Limite maximo de uma funcao no plano Hobby (Fluid compute).
+export const maxDuration = 300;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -28,10 +34,14 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const id = typeof body?.replayId === "string" && UUID.test(body.replayId) ? body.replayId : null;
-  const venueId = typeof body?.venueId === "string" && ID_PATTERN.test(body.venueId) ? body.venueId : null;
-  const courtId = typeof body?.courtId === "string" && ID_PATTERN.test(body.courtId) ? body.courtId : null;
-  const cameraId = typeof body?.cameraId === "string" && ID_PATTERN.test(body.cameraId) ? body.cameraId : null;
-  const momentId = typeof body?.momentId === "string" && UUID.test(body.momentId) ? body.momentId : null;
+  const venueId =
+    typeof body?.venueId === "string" && ID_PATTERN.test(body.venueId) ? body.venueId : null;
+  const courtId =
+    typeof body?.courtId === "string" && ID_PATTERN.test(body.courtId) ? body.courtId : null;
+  const cameraId =
+    typeof body?.cameraId === "string" && ID_PATTERN.test(body.cameraId) ? body.cameraId : null;
+  const momentId =
+    typeof body?.momentId === "string" && UUID.test(body.momentId) ? body.momentId : null;
   const sport = parseSport(body?.sport);
   if (!body || !id || !venueId || !courtId || !cameraId || !momentId || !sport) {
     return NextResponse.json(
@@ -67,6 +77,9 @@ export async function POST(request: Request) {
     else spriteFrames = spriteColumns = null;
   }
 
+  // Local com patrocinadores: o replay entra "pending" (oculto ate os logos serem
+  // queimados, ou ate o tempo-limite) e o processamento corre depois da resposta.
+  const hasSponsors = (await countSponsors(venueId)) > 0;
   const createdAt = new Date();
   const [row] = await db
     .insert(replay)
@@ -83,11 +96,15 @@ export async function POST(request: Request) {
       spriteColumns,
       durationSeconds: positiveInt(body.durationSeconds),
       sizeBytes: video.size,
+      brandingStatus: hasSponsors ? "pending" : "none",
       createdAt,
       expiresAt: expiryFrom(createdAt),
     })
     .onConflictDoNothing() // retry do edge apos resposta perdida: idempotente
     .returning({ id: replay.id });
+
+  // So na 1.a vez (um retry do edge nao volta a processar).
+  if (row && hasSponsors) after(() => brandReplay(id));
 
   return NextResponse.json({ ok: true, id, created: Boolean(row) }, { status: row ? 201 : 200 });
 }

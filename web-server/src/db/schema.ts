@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { BRANDING_STATUSES } from "../lib/branding-config";
 import { ROLES } from "../lib/roles";
 
 // Funcionarios da quadra/clube que usam o painel de administracao. Esta e
@@ -238,6 +239,24 @@ export const accessCodeFailure = pgTable(
   (table) => [index("access_code_failure_created_idx").on(table.createdAt)],
 );
 
+// Patrocinadores de um local: imagens (logos) queimadas no canto superior direito
+// dos videos novos. `position` define a ordem, da esquerda para a direita.
+export const venueSponsor = pgTable(
+  "venue_sponsor",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    venueId: text("venue_id")
+      .notNull()
+      .references(() => venue.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    blobPath: text("blob_path").notNull(), // sponsors/{venueId}/{id}.{ext}, fora de replays/
+    contentType: text("content_type").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("venue_sponsor_venue_idx").on(table.venueId, table.position)],
+);
+
+export type VenueSponsor = typeof venueSponsor.$inferSelect;
 export type Venue = typeof venue.$inferSelect;
 export type Court = typeof court.$inferSelect;
 
@@ -267,6 +286,11 @@ export const replay = pgTable(
     spriteColumns: integer("sprite_columns"),
     durationSeconds: integer("duration_seconds"),
     sizeBytes: integer("size_bytes").notNull(),
+    // Logos dos patrocinadores queimados no video (ver src/lib/branding.ts):
+    // "none" (o local nao tem patrocinadores), "pending" (a processar: o replay
+    // fica oculto ate acabar, ou ate BRANDING_TIMEOUT_MINUTES), "done" ou "failed"
+    // (serve-se o video original).
+    brandingStatus: text("branding_status", { enum: BRANDING_STATUSES }).notNull().default("none"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },

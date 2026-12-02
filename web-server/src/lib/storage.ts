@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobNotFoundError, del, get, head, list } from "@vercel/blob";
+import { BlobNotFoundError, del, get, head, list, put } from "@vercel/blob";
 
 // Camada fina sobre o Vercel Blob (store PRIVADO): o resto do app nao importa
 // @vercel/blob, so isto. Se um dia o storage trocar (R2/S3), muda so aqui.
@@ -46,6 +46,11 @@ export async function openObject(pathname: string) {
     contentType: result.blob.contentType,
     size: result.blob.size,
   };
+}
+
+// Grava um objeto no store privado (sem sufixo aleatorio: o caminho e sempre derivado).
+export async function putObject(pathname: string, body: Buffer | ReadableStream, contentType: string) {
+  await put(pathname, body, { access: "private", contentType, addRandomSuffix: false });
 }
 
 export async function removeObjects(pathnames: string[]) {

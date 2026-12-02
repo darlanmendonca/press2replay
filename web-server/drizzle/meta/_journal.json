@@ -113,6 +113,13 @@
       "when": 1796206997062,
       "tag": "0015_download_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796209996086,
+      "tag": "0016_sponsors",
+      "breakpoints": true
     }
   ]
 }

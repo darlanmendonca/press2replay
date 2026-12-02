@@ -218,6 +218,23 @@ Pontos em aberto:
       `replay` (`venueId`, `courtId`, `cameraId`, `momentId`, `sport`, sprite, `expiresAt`). `sport` é
       o do edge (com o qual ele cortou o vídeo); o esporte padrão da quadra é
       informativo.
+    - **Patrocínios (logos no vídeo)**: o admin (`/admin/places/[venueId]`, card
+      Patrocínios) envia até 4 imagens (PNG/JPEG/WebP, ≤1 MB, validadas pelos
+      primeiros bytes) para `venue_sponsor` e o Blob em `sponsors/{venueId}/…`
+      (fora de `replays/`, que o cron de limpeza varre). Num place com logos,
+      `POST /api/edge/replays` cria o replay `branding_status = pending` e,
+      **depois de responder** ao edge (`after()`, `maxDuration = 300`), o
+      `brandReplay` (`src/lib/branding.ts`, `ffmpeg-static`) reencoda o mp4 com os
+      logos no canto superior direito (altura 8 % do vídeo, lado a lado na ordem do
+      admin), grava com chave nova (`…-b.mp4`), troca `videoPath` e apaga o
+      original. Falha segura: `failed` serve o original. Um replay `pending` fica
+      oculto até acabar, ou `BRANDING_TIMEOUT_MINUTES` (5 min); **todas** as leituras
+      públicas usam `visibleReplay` (`src/lib/replays.ts`). O sprite do edge não leva
+      logos. Só os replays novos mudam. O `ffmpeg-static` precisa de ser aprovado
+      (`allowScripts` no `package.json`) e vai no trace da rota
+      (`outputFileTracingIncludes` em `next.config.ts`). Medir o tempo na Vercel (o
+      log `[branding]` diz os ms): a Hobby tem 300 s por função e é para uso não
+      comercial.
     - **Jogador**: `/replays/[venueId]/[courtId]` (pública, destino do QR fixo
       do botão; 404 se o place/quadra não existe no admin) lista os replays
       ainda dentro do TTL (2h, `REPLAY_TTL_MINUTES`), com chips do esporte e do

@@ -1,6 +1,6 @@
 # Logo do clube nos replays: análise e opções
 
-Estado: **em exploração, nada decidido nem implementado.** Escrito a 2026-11-02, depois de uma
+Estado: **implementada a opção B no web-server** (patrocínios no admin + burn-in depois do upload; ver `AGENT.md`, secção Patrocínios). O resto é a análise original, escrita a 2026-11-02, depois de uma
 conversa de análise. Serve para retomar o assunto mais tarde.
 
 **Objetivo:** os replays descarregados e partilhados levarem o logo (ou o nome) do clube, para

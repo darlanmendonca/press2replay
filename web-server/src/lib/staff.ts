@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, count, countDistinct, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { court, replay, venue, venueStaff, venueStaffVenue } from "@/db/schema";
 import { usersWithoutPassword } from "@/lib/invites";
+import { visibleReplay } from "@/lib/replays";
 import { PAGE_SIZE, clampPage, likePattern, offsetFor, pageCount } from "@/lib/admin-list";
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -139,7 +140,7 @@ export async function listVenuesForStaff(staffId: string) {
           replay.venueId,
           venues.map((v) => v.id),
         ),
-        gt(replay.expiresAt, new Date()),
+        visibleReplay(),
       ),
     )
     .groupBy(replay.venueId, replay.courtId);

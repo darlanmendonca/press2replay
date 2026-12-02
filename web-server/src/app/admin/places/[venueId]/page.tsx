@@ -24,9 +24,11 @@ import { DOWNLOAD_MODE_LABELS, downloadModeOf } from "@/lib/download-mode";
 import { requireAdmin } from "@/lib/session";
 import { SPORT_LABELS, type Sport } from "@/lib/sports";
 import { ID_PATTERN } from "@/lib/storage";
+import { listSponsors } from "@/lib/sponsors";
 import { getVenue, listCourts } from "@/lib/venues";
 import { PageHeader } from "../../_components/page-header";
 import { EdgeKeyPanel } from "./edge-key-panel";
+import { SponsorsPanel } from "./sponsors-panel";
 
 export default function VenuePage({ params }: PageProps<"/admin/places/[venueId]">) {
   return (
@@ -52,7 +54,7 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
   if (!venue) notFound();
 
   const mode = downloadModeOf(venue);
-  const courts = await listCourts(venueId);
+  const [courts, sponsors] = await Promise.all([listCourts(venueId), listSponsors(venueId)]);
 
   return (
     <>
@@ -76,6 +78,18 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
             {DOWNLOAD_MODE_LABELS[mode]}
           </Badge>
         </p>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Patrocínios</CardTitle>
+            <CardDescription>
+              Logos queimados no canto superior direito dos vídeos novos deste place.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SponsorsPanel venueId={venue.id} sponsors={sponsors.map((s) => ({ id: s.id }))} />
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

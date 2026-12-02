@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { court, replay, venue } from "@/db/schema";
 import { PAGE_SIZE, clampPage, likePattern, offsetFor, pageCount } from "@/lib/admin-list";
+import { visibleReplay } from "@/lib/replays";
 
 export async function listVenues() {
   return db
@@ -67,6 +68,6 @@ export async function listVenueReplays(venueId: string, now = new Date()) {
   return db
     .select()
     .from(replay)
-    .where(and(eq(replay.venueId, venueId), gt(replay.expiresAt, now)))
+    .where(and(eq(replay.venueId, venueId), visibleReplay(now)))
     .orderBy(desc(replay.createdAt));
 }
