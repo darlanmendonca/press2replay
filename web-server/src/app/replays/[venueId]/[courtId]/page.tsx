@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MomentCard } from "@/components/moment-card";
 import { TrackOnMount } from "@/components/track-on-mount";
+import { canDownload } from "@/lib/access-session";
 import { groupMoments, momentCardProps } from "@/lib/moments";
 import { listRecentReplays, REPLAY_TTL_MINUTES } from "@/lib/replays";
 import { ID_PATTERN } from "@/lib/storage";
@@ -36,6 +37,7 @@ async function CourtReplays({
 
   await connection(); // depende da hora atual (janela de expiracao): sempre dinamico
   const replays = await listRecentReplays(venueId, courtId);
+  const locked = !(await canDownload(venueId, courtId)); // place com codigo de acesso e ainda sem ele
 
   return (
     <>
@@ -57,6 +59,11 @@ async function CourtReplays({
       <p className="mt-4 text-sm text-muted">
         Os replays ficam disponíveis durante {REPLAY_TTL_MINUTES / 60} horas.
       </p>
+      {locked && (
+        <p className="mt-2 text-sm text-muted">
+          Para baixar um replay precisa do código de acesso: peça-o na receção.
+        </p>
+      )}
 
       {replays.length === 0 ? (
         <p className="mt-10 rounded-2xl border border-border bg-surface p-6 text-center text-muted">
@@ -67,7 +74,7 @@ async function CourtReplays({
         <ul className="mt-8 grid gap-6 sm:grid-cols-2">
           {groupMoments(replays).map((moment) => (
             <li key={moment.id}>
-              <MomentCard {...momentCardProps(moment)} />
+              <MomentCard {...momentCardProps(moment)} venueId={venueId} courtId={courtId} locked={locked} />
             </li>
           ))}
         </ul>

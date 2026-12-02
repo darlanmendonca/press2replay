@@ -1,0 +1,1 @@
+ALTER TABLE "venue_staff" DROP COLUMN "is_admin";

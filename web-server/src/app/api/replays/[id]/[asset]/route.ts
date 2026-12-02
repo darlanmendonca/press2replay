@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { canDownloadFromRequest } from "@/lib/access-session";
 import { getActiveReplay } from "@/lib/replays";
 import { openObject } from "@/lib/storage";
 
@@ -14,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // mesmo que o cron diario ainda nao tenha apagado o objeto.
 //   /api/replays/{id}/video  -> mp4 como download (attachment)
 //   /api/replays/{id}/sprite -> spritesheet jpg (preview)
-export async function GET(_request: NextRequest, ctx: RouteContext<"/api/replays/[id]/[asset]">) {
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/replays/[id]/[asset]">) {
   const { id, asset } = await ctx.params;
   if (!UUID.test(id) || (asset !== "video" && asset !== "sprite")) {
     return new NextResponse("Not found", { status: 404 });
@@ -23,6 +24,11 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/replays
   const row = await getActiveReplay(id);
   const pathname = asset === "video" ? row?.videoPath : row?.spritePath;
   if (!row || !pathname) return new NextResponse("Not found", { status: 404 });
+
+  // Place com codigo de acesso: o preview (sprite) e livre, o video so com o codigo.
+  if (asset === "video" && !(await canDownloadFromRequest(row.venueId, row.courtId, request))) {
+    return new NextResponse("Código de acesso necessário", { status: 403 });
+  }
 
   const object = await openObject(pathname);
   if (!object) return new NextResponse("Not found", { status: 404 });

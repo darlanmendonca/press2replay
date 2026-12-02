@@ -17,5 +17,5 @@ export async function toggleHandledAction(id: string, handled: boolean) {
     .update(contactRequest)
     .set({ handledAt: Boolean(handled) ? new Date() : null })
     .where(eq(contactRequest.id, id));
-  revalidatePath("/admin/contactos");
+  revalidatePath("/admin/contacts");
 }

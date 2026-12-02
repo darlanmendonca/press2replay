@@ -13,7 +13,19 @@ type Angle = {
 // Um momento (aperto do botao): um card, e se a quadra tem mais de uma camera
 // aparece o seletor de angulo (rotulado pelo cameraId). O card e o ReplayCard de
 // sempre, com `key` pelo replay: ao trocar de angulo o preview e o play reiniciam.
-export function MomentCard({ createdAt, angles }: { createdAt: string; angles: Angle[] }) {
+export function MomentCard({
+  createdAt,
+  angles,
+  venueId,
+  courtId,
+  locked = false,
+}: {
+  createdAt: string;
+  angles: Angle[];
+  venueId?: string;
+  courtId?: string;
+  locked?: boolean;
+}) {
   const [selected, setSelected] = useState(0);
   const angle = angles[selected] ?? angles[0];
   if (!angle) return null;
@@ -43,6 +55,9 @@ export function MomentCard({ createdAt, angles }: { createdAt: string; angles: A
         createdAt={createdAt}
         durationSeconds={angle.durationSeconds}
         sprite={angle.sprite}
+        venueId={venueId}
+        courtId={courtId}
+        locked={locked}
       />
     </div>
   );

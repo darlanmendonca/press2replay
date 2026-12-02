@@ -15,6 +15,10 @@ export type FormState = { error?: string; saved?: boolean; edgeKey?: string };
 
 const ID_ERROR = "Id inválido: use letras, números, - e _ (até 64 caracteres).";
 
+// `/admin/places/new` e a tela de criacao: um place com este id ficaria inalcancavel.
+const RESERVED_VENUE_IDS = new Set(["new"]);
+const RESERVED_ERROR = "Este id está reservado. Escolha outro.";
+
 function field(formData: FormData, name: string) {
   const value = formData.get(name);
   return typeof value === "string" ? value.trim() : "";
@@ -34,6 +38,7 @@ export async function createVenueAction(_prev: FormState, formData: FormData): P
   const id = field(formData, "id");
   const name = field(formData, "name");
   if (!ID_PATTERN.test(id)) return { error: ID_ERROR };
+  if (RESERVED_VENUE_IDS.has(id.toLowerCase())) return { error: RESERVED_ERROR };
   if (!name || name.length > 120) return { error: "Indique o nome do place (até 120 caracteres)." };
 
   try {
@@ -55,11 +60,16 @@ export async function updateVenueAction(
   const name = field(formData, "name");
   if (!name || name.length > 120) return { error: "Indique o nome do place (até 120 caracteres)." };
 
-  const updated = await db.update(venue).set({ name }).where(eq(venue.id, venueId)).returning({ id: venue.id });
+  const accessCodeRequired = formData.get("accessCodeRequired") === "on";
+  const updated = await db
+    .update(venue)
+    .set({ name, accessCodeRequired })
+    .where(eq(venue.id, venueId))
+    .returning({ id: venue.id });
   if (updated.length === 0) return { error: "Place não encontrado." };
   revalidatePath("/admin/places");
   revalidatePath(`/admin/places/${venueId}`);
-  return { saved: true };
+  redirect(`/admin/places/${venueId}`);
 }
 
 export async function createCourtAction(
@@ -86,7 +96,7 @@ export async function createCourtAction(
   }
   revalidatePath("/admin/places");
   revalidatePath(`/admin/places/${venueId}`);
-  return { saved: true };
+  redirect(`/admin/places/${venueId}`);
 }
 
 export async function updateCourtAction(
@@ -108,7 +118,7 @@ export async function updateCourtAction(
     .returning({ id: court.id });
   if (updated.length === 0) return { error: "Quadra não encontrada." };
   revalidatePath(`/admin/places/${venueId}`);
-  return { saved: true };
+  redirect(`/admin/places/${venueId}`);
 }
 
 // Gera (ou rotaciona) a chave do edge do place. A chave anterior para de

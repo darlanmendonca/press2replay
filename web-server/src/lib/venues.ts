@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { court, replay, venue } from "@/db/schema";
+import { PAGE_SIZE, clampPage, likePattern, offsetFor, pageCount } from "@/lib/admin-list";
 
 export async function listVenues() {
   return db
@@ -15,6 +16,32 @@ export async function listVenues() {
     .leftJoin(court, eq(court.venueId, venue.id))
     .groupBy(venue.id)
     .orderBy(asc(venue.name));
+}
+
+// Uma pagina da lista de places, com busca por nome ou id. Devolve a pagina ja
+// ajustada ao total (uma pagina alem da ultima cai na ultima).
+export async function listVenuesPage({ query, page }: { query: string; page: number }) {
+  const pattern = likePattern(query);
+  const where = query ? or(ilike(venue.name, pattern), ilike(venue.id, pattern)) : undefined;
+
+  const [{ total }] = await db.select({ total: count() }).from(venue).where(where);
+  const current = clampPage(page, total);
+  const rows = await db
+    .select({
+      id: venue.id,
+      name: venue.name,
+      hasEdgeKey: sql<boolean>`${venue.edgeKeyHash} is not null`,
+      courts: count(court.id),
+    })
+    .from(venue)
+    .leftJoin(court, eq(court.venueId, venue.id))
+    .where(where)
+    .groupBy(venue.id)
+    .orderBy(asc(venue.name), asc(venue.id))
+    .limit(PAGE_SIZE)
+    .offset(offsetFor(current));
+
+  return { rows, total, page: current, pages: pageCount(total) };
 }
 
 export async function getVenue(venueId: string) {

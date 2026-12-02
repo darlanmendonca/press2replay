@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { track } from "@vercel/analytics";
+import { DownloadButton } from "./download-button";
 
 const PLAY_INTERVAL_MS = 450;
 
@@ -19,11 +20,17 @@ export function ReplayCard({
   createdAt,
   durationSeconds,
   sprite,
+  venueId,
+  courtId,
+  locked = false,
 }: {
   id: string;
   createdAt: string;
   durationSeconds: number | null;
   sprite: Sprite | null;
+  venueId?: string; // place e quadra do replay (necessarios se `locked`)
+  courtId?: string;
+  locked?: boolean; // o place exige codigo de acesso e o visitante ainda nao o deu
 }) {
   // Hora no fuso do visitante: vazia no servidor (que nao o conhece), preenchida
   // no cliente sem divergir na hidratacao.
@@ -47,14 +54,7 @@ export function ReplayCard({
           <p className="font-bold">{time || " "}</p>
           {durationSeconds ? <p className="text-muted">{durationSeconds}s</p> : null}
         </div>
-        <a
-          href={`/api/replays/${id}/video`}
-          download
-          onClick={() => track("replay_download", { replayId: id })}
-          className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90"
-        >
-          Baixar
-        </a>
+        <DownloadButton id={id} venueId={venueId} courtId={courtId} locked={locked} />
       </div>
     </article>
   );

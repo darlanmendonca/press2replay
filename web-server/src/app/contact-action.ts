@@ -45,7 +45,7 @@ async function clientHash() {
 }
 
 // Guarda o pedido na base de dados (por agora nao envia e-mail; quem trata dos
-// pedidos le-os em /admin/contactos). Pagina publica: nao ha sessao, so
+// pedidos le-os em /admin/contacts). Pagina publica: nao ha sessao, so
 // honeypot, validacao, limite por IP e retencao de 12 meses (cron de purge).
 export async function sendContactAction(_prev: ContactState, formData: FormData): Promise<ContactState> {
   // Honeypot: um bot preenche o campo escondido; fingimos sucesso e nao guardamos.

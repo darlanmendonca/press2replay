@@ -2,22 +2,39 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { MomentCard } from "@/components/moment-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { groupMoments, momentCardProps } from "@/lib/moments";
 import { REPLAY_TTL_MINUTES } from "@/lib/replays";
 import { requireAdmin } from "@/lib/session";
+import { SPORT_LABELS, type Sport } from "@/lib/sports";
 import { ID_PATTERN } from "@/lib/storage";
 import { getVenue, listCourts, listVenueReplays } from "@/lib/venues";
-import { cardClass } from "../../styles";
-import { CourtRow, EdgeKeyPanel, EditVenueForm, NewCourtForm } from "./forms";
+import { PageHeader } from "../../_components/page-header";
+import { EdgeKeyPanel } from "./edge-key-panel";
 
 export default function VenuePage({ params }: PageProps<"/admin/places/[venueId]">) {
   return (
     <main className="py-10">
-      <Link href="/admin/places" className="text-sm text-muted transition-colors hover:text-brand">
-        ← Places
-      </Link>
-      <Suspense fallback={<p className="mt-8 text-muted">A carregar…</p>}>
+      <Suspense fallback={<p className="text-muted">A carregar…</p>}>
         <VenueContent params={params} />
       </Suspense>
     </main>
@@ -48,49 +65,117 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
 
   return (
     <>
-      <h1 className="mt-4 text-3xl font-extrabold">{venue.name}</h1>
-      <p className="mt-1 font-mono text-sm text-muted">{venue.id}</p>
+      <PageHeader
+        title={venue.name}
+        description={<span className="font-mono text-sm">{venue.id}</span>}
+        back={{ href: "/admin/places", label: "Places" }}
+      >
+        <Button asChild variant="outline">
+          <Link href={`/admin/places/${venue.id}/edit`}>
+            <PencilIcon data-icon="inline-start" />
+            Editar place
+          </Link>
+        </Button>
+      </PageHeader>
 
-      <section className={`${cardClass} mt-8`}>
-        <h2 className="mb-4 text-xl font-extrabold">Place</h2>
-        <EditVenueForm venueId={venue.id} name={venue.name} />
-        <p className="mt-3 text-xs text-muted">
-          O id do place não pode ser alterado: está nos QRs impressos das quadras.
+      <div className="flex flex-col gap-6">
+        <p className="text-sm text-muted">
+          Código de acesso para baixar:{" "}
+          <Badge variant={venue.accessCodeRequired ? "default" : "outline"}>
+            {venue.accessCodeRequired ? "Exigido" : "Desligado"}
+          </Badge>
         </p>
-      </section>
 
-      <section className={`${cardClass} mt-6`}>
-        <h2 className="mb-4 text-xl font-extrabold">Chave do edge</h2>
-        <EdgeKeyPanel
-          venueId={venue.id}
-          hasKey={Boolean(venue.edgeKeyHash)}
-          createdAt={venue.edgeKeyCreatedAt ? dateFormat.format(venue.edgeKeyCreatedAt) : null}
-        />
-      </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Chave do edge</CardTitle>
+            <CardDescription>
+              O edge do Raspberry usa esta chave para enviar os replays deste place.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <EdgeKeyPanel
+              venueId={venue.id}
+              hasKey={Boolean(venue.edgeKeyHash)}
+              createdAt={venue.edgeKeyCreatedAt ? dateFormat.format(venue.edgeKeyCreatedAt) : null}
+            />
+          </CardContent>
+        </Card>
 
-      <section className={`${cardClass} mt-6`}>
-        <h2 className="mb-1 text-xl font-extrabold">Quadras</h2>
-        <p className="mb-4 text-sm text-muted">
-          O QR de cada quadra aponta para o endereço mostrado. O id da quadra só precisa de ser
-          único neste place e também não pode ser alterado.
-        </p>
-        {courts.length === 0 ? (
-          <p className="mb-4 text-sm text-muted">Este place ainda não tem quadras.</p>
-        ) : (
-          <ul className="mb-6 flex flex-col gap-3">
-            {courts.map((c) => (
-              <CourtRow
-                key={c.id}
-                venueId={venue.id}
-                courtId={c.id}
-                name={c.name}
-                sport={c.sport}
-              />
-            ))}
-          </ul>
-        )}
-        <NewCourtForm venueId={venue.id} />
-      </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Quadras</CardTitle>
+            <CardDescription>
+              O QR de cada quadra aponta para o endereço mostrado. O id da quadra só precisa de ser
+              único neste place e não pode ser alterado.
+            </CardDescription>
+            <CardAction>
+              <Button asChild size="sm">
+                <Link href={`/admin/places/${venue.id}/courts/new`}>
+                  <PlusIcon data-icon="inline-start" />
+                  Nova quadra
+                </Link>
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Id</TableHead>
+                  <TableHead>Esporte</TableHead>
+                  <TableHead>Endereço público</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {courts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-8 text-center text-muted">
+                      Este place ainda não tem quadras.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  courts.map((c) => {
+                    const publicPath = `/replays/${venue.id}/${c.id}`;
+                    return (
+                      <TableRow key={c.id}>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell className="font-mono text-xs text-muted">{c.id}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">
+                            {SPORT_LABELS[c.sport as Sport] ?? c.sport}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <a
+                            href={publicPath}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-xs text-brand hover:underline"
+                          >
+                            {publicPath}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild variant="ghost" size="sm">
+                            <Link href={`/admin/places/${venue.id}/courts/${c.id}/edit`}>
+                              Editar
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
 
       <section className="mt-10">
         <h2 className="text-xl font-extrabold">Replays</h2>
@@ -98,7 +183,7 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
           Os replays deste place ainda disponíveis (últimas {REPLAY_TTL_MINUTES / 60} horas).
         </p>
         {byCourt.length === 0 ? (
-          <p className={`${cardClass} text-center text-muted`}>
+          <p className="rounded-xl border border-border bg-surface p-6 text-center text-muted">
             Nenhum replay disponível neste momento.
           </p>
         ) : (

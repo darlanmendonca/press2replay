@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { isAdmin } from "@/lib/roles";
 
 // Camada de acesso a sessao (Data Access Layer). Le cookies/headers, entao so
 // pode ser chamada dentro de um <Suspense> (Cache Components).
@@ -24,9 +25,9 @@ export async function requireStaff() {
   return user;
 }
 
-// Pra paginas que so admins podem ver (ex.: gerenciar funcionarios).
+// Pra paginas que so admins podem ver (places, contacts, funcionarios...).
 export async function requireAdmin() {
   const user = await requireStaff();
-  if (!user.isAdmin) redirect("/admin");
+  if (!isAdmin(user)) redirect("/admin");
   return user;
 }

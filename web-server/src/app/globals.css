@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark-only: o tema ja e escuro, entao nao ha classe .dark. */
+@custom-variant dark (&:is(.dark *));
 
 /* Tema Press2Replay, extraido do Presentation.pdf (raiz do repo).
    Dark-only: a marca e sempre escura com verde de destaque. */
@@ -24,6 +29,10 @@
 
   body {
     @apply bg-bg font-sans text-fg antialiased;
+  }
+
+  * {
+    border-color: var(--color-border);
   }
 }
 
@@ -100,4 +109,56 @@
   html {
     scroll-behavior: auto;
   }
+}
+
+/* shadcn/ui (admin). Os tokens do shadcn apontam para a paleta da marca acima.
+   Cuidado: no site `--color-muted` e um tom de TEXTO (text-muted) e `--color-border`
+   ja existe; por isso nao ha `--color-muted` aqui e o fundo de hover e `accent`
+   (nos componentes gerados, troque `bg-muted` por `bg-accent`). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #0b111e;
+  --foreground: #f6f8fc;
+  --card: #182033;
+  --card-foreground: #f6f8fc;
+  --popover: #182033;
+  --popover-foreground: #f6f8fc;
+  --primary: #57e056;
+  --primary-foreground: #0b111e;
+  --secondary: #182033;
+  --secondary-foreground: #f6f8fc;
+  --muted: #182033;
+  --muted-foreground: #aab5c9;
+  --accent: #232f48;
+  --accent-foreground: #f6f8fc;
+  --destructive: #f87171;
+  --border: #2e3a50;
+  --input: #2e3a50;
+  --ring: #57e056;
+  --radius: 0.625rem;
 }

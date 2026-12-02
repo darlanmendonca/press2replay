@@ -18,8 +18,8 @@ export const auth = betterAuth({
     additionalFields: {
       lastName: { type: "string", required: true },
       phoneNumber: { type: "string", required: true },
-      // Servidor-only: nunca vem do input do cliente.
-      isAdmin: { type: "boolean", required: false, defaultValue: false, input: false },
+      // Servidor-only: nunca vem do input do cliente (ver src/lib/roles.ts).
+      role: { type: "string", required: false, defaultValue: "staff", input: false },
     },
   },
   emailAndPassword: {

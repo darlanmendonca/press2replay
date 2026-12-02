@@ -1,36 +1,49 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
+  foreignKey,
   index,
   integer,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { ROLES } from "../lib/roles";
 
 // Funcionarios da quadra/clube que usam o painel de administracao. Esta e
 // tambem a tabela de usuarios do Better Auth (ver src/lib/auth.ts): `email`,
 // `emailVerified` e `image` sao colunas que ele exige.
-// `isAdmin` = pode criar e gerenciar outros funcionarios. Quem nao e admin
-// so cria salas (a turma que publica videos sob um mesmo id). Se as
-// permissoes crescerem, isto evolui pra um `role`.
-export const venueStaff = pgTable("venue_staff", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  firstName: text("first_name").notNull(),
-  lastName: text("last_name").notNull(),
-  phoneNumber: text("phone_number").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  isAdmin: boolean("is_admin").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+// `role` define o que o utilizador pode fazer (ver src/lib/roles.ts): `admin`
+// gere tudo e cria outros funcionarios; `staff` e o funcionario do clube.
+export const venueStaff = pgTable(
+  "venue_staff",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    phoneNumber: text("phone_number").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    role: text("role", { enum: ROLES }).notNull().default("staff"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check(
+      "venue_staff_role_check",
+      // literais (nao parametros): DDL nao aceita $1, $2. Os valores vem de ROLES (constante).
+      sql`${table.role} in (${sql.raw(ROLES.map((role) => `'${role}'`).join(", "))})`,
+    ),
+  ],
+);
 
 // --- Tabelas do Better Auth (geradas por `npx auth@latest generate`) ---
 
@@ -118,6 +131,9 @@ export const venue = pgTable("venue", {
   name: text("name").notNull(),
   edgeKeyHash: text("edge_key_hash").unique(),
   edgeKeyCreatedAt: timestamp("edge_key_created_at", { withTimezone: true }),
+  // Quando ligado, baixar o video exige um codigo de acesso gerado pelo staff na
+  // recepcao (ver src/lib/access-codes.ts). Listar e ver previews continua livre.
+  accessCodeRequired: boolean("access_code_required").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -143,6 +159,79 @@ export const court = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [primaryKey({ columns: [table.venueId, table.id] })],
+);
+
+// Places a que cada utilizador staff tem acesso (muitos-para-muitos: um staff
+// pode ter varios places, e um place varios staff). Admin ve todos os places e
+// nao depende desta tabela.
+export const venueStaffVenue = pgTable(
+  "venue_staff_venue",
+  {
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => venueStaff.id, { onDelete: "cascade" }),
+    venueId: text("venue_id")
+      .notNull()
+      .references(() => venue.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.staffId, table.venueId] }),
+    index("venue_staff_venue_venue_idx").on(table.venueId),
+  ],
+);
+
+// Convites para o utilizador definir a propria senha (link de uso unico, sem
+// email: o admin copia e envia). So o sha256 do token fica no banco.
+export const staffInvite = pgTable(
+  "staff_invite",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => venueStaff.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("staff_invite_staff_idx").on(table.staffId)],
+);
+
+// Codigos de acesso a sessao, por quadra: curtos e legiveis (5 caracteres), gerados pelo
+// staff do place depois do pagamento na recepcao. Valem ate `expiresAt`, para
+// qualquer numero de pessoas/aparelhos. Apagar a linha revoga o codigo.
+export const accessCode = pgTable(
+  "access_code",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    venueId: text("venue_id").notNull(),
+    courtId: text("court_id").notNull(),
+    code: text("code").notNull(),
+    createdBy: uuid("created_by").references(() => venueStaff.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique("access_code_court_code_unique").on(table.venueId, table.courtId, table.code),
+    foreignKey({
+      columns: [table.venueId, table.courtId],
+      foreignColumns: [court.venueId, court.id],
+      name: "access_code_court_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+// Tentativas erradas de codigo (para limitar adivinhacao por forca bruta).
+export const accessCodeFailure = pgTable(
+  "access_code_failure",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    venueId: text("venue_id").notNull(),
+    ip: text("ip").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("access_code_failure_created_idx").on(table.createdAt)],
 );
 
 export type Venue = typeof venue.$inferSelect;
@@ -189,7 +278,7 @@ export type VenueStaff = typeof venueStaff.$inferSelect;
 export type NewVenueStaff = typeof venueStaff.$inferInsert;
 
 // Pedidos de contacto vindos do formulario da landing (publico, sem sessao).
-// So admins leem (ver /admin/contactos). `handledAt` null = ainda por responder.
+// So admins leem (ver /admin/contacts). `handledAt` null = ainda por responder.
 export const contactRequest = pgTable(
   "contact_request",
   {
