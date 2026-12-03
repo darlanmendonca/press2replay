@@ -131,6 +131,10 @@ void sendReplay() {
 }
 
 void onPress() {
+  // Flash curto: confirma o clique mesmo sem rede, antes do pedido (que bloqueia).
+  ledSet(true);
+  delay(150);
+  ledSet(false);
   const uint32_t now = millis();
   if (everTriggered && now - lastTrigger < COOLDOWN_MS) {
     Serial.println("PREMIDO: ignorado (intervalo minimo)");
