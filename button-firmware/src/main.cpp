@@ -6,7 +6,7 @@
 #include "led.h"
 #include "portal.h"
 
-// Botao do Press2Replay: ao premir, faz POST /replay/{courtId}[/{cameraId}] no edge.
+// Botao do Press2Replay: ao SOLTAR (clique), faz POST /replay/{courtId}[/{cameraId}] no edge.
 //
 // Contacto: um lado no GPIO 4 e o outro no GND, com pull-up interno.
 //  - NC (abre ao premir, o bloco NYAE-102): solto = LOW, premido = HIGH.
@@ -14,13 +14,21 @@
 //
 // Configuracao (Wi-Fi, endereco do edge, quadra): portal no telemovel. Abre
 // sozinho se ainda nao ha configuracao, ou ao ligar a alimentacao com o botao
-// premido durante PORTAL_HOLD_MS.
+// premido durante PORTAL_HOLD_MS. Com o botao ja em funcionamento, mante-lo premido
+// LONG_HOLD_MS (15 s) tambem abre o portal, sem precisar de desligar da corrente.
+// O replay dispara ao soltar: assim, segurar para abrir o portal nunca gera replay
+// (o portal abre antes de o botao ser solto).
 constexpr uint8_t BUTTON_PIN = 4;
-constexpr bool PRESSED_LEVEL = HIGH;  // NC. Trocar para LOW com um bloco NO.
+#ifdef BUTTON_NO
+constexpr bool PRESSED_LEVEL = LOW;   // NO (fecha ao premir): compilar com `-e esp32s3_no`.
+#else
+constexpr bool PRESSED_LEVEL = HIGH;  // NC (abre ao premir): o padrao.
+#endif
 
 constexpr uint32_t DEBOUNCE_MS = 30;
 constexpr uint32_t BOOT_SETTLE_MS = 500;    // o pino oscila ao arrancar: nao conta
 constexpr uint32_t PORTAL_HOLD_MS = 5000;   // premido ao ligar -> portal
+constexpr uint32_t LONG_HOLD_MS = 15000;    // premido em funcionamento -> portal
 constexpr uint32_t COOLDOWN_MS = 8000;      // intervalo minimo entre disparos
 constexpr uint32_t WIFI_TIMEOUT_MS = 15000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 25000;  // o edge so responde depois do pos-roll e do upload
@@ -32,6 +40,8 @@ bool stableState;
 bool lastReading;
 uint32_t lastChange = 0;
 uint32_t lastTrigger = 0;
+uint32_t pressStart = 0;  // instante em que o botao foi premido (para o toque longo)
+bool holding = false;     // true so depois de ver o botao ser premido (nao se ja estava premido ao ligar)
 bool everTriggered = false;
 bool mdnsStarted = false;
 
@@ -130,18 +140,18 @@ void sendReplay() {
   }
 }
 
-void onPress() {
+void onClick() {
   // Flash curto: confirma o clique mesmo sem rede, antes do pedido (que bloqueia).
   ledSet(true);
   delay(150);
   ledSet(false);
   const uint32_t now = millis();
   if (everTriggered && now - lastTrigger < COOLDOWN_MS) {
-    Serial.println("PREMIDO: ignorado (intervalo minimo)");
+    Serial.println("CLIQUE: ignorado (intervalo minimo)");
     return;
   }
   everTriggered = true;
-  Serial.println("PREMIDO: a pedir replay");
+  Serial.println("CLIQUE: a pedir replay");
   sendReplay();
   lastTrigger = millis();  // o intervalo conta a partir do fim do pedido
 }
@@ -172,10 +182,23 @@ void loop() {
   if (millis() - lastChange > DEBOUNCE_MS && reading != stableState) {
     stableState = reading;
     if (stableState == PRESSED_LEVEL) {
-      onPress();
+      // Premido: so marca o inicio. O replay dispara ao soltar.
+      holding = true;
+      pressStart = millis();
+    } else if (holding) {
+      // Soltou depois de ter visto premir: e um clique.
+      holding = false;
+      onClick();
       // Descarta o que mudou enquanto o pedido bloqueava.
       stableState = lastReading = digitalRead(BUTTON_PIN);
       lastChange = millis();
     }
+  }
+
+  // Toque longo: abre o portal (antes de soltar, por isso nao dispara replay).
+  if (holding && stableState == PRESSED_LEVEL && millis() - pressStart >= LONG_HOLD_MS) {
+    Serial.println("PREMIDO ha 15 s: a abrir o portal de configuracao");
+    blink(5, 60);
+    runPortal(config);  // nunca retorna: guarda e reinicia
   }
 }

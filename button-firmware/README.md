@@ -11,7 +11,9 @@ mesmo pedido do `sim:button` do edge. Instalar e configurar num cliente:
 - ESP32 devkit (testado com ESP32-WROOM, micro-USB), alimentado por USB 5 V.
 - Botão de mola ligado entre o **GPIO 4** e o **GND** (o pull-up é interno, não precisa de
   resistência). O contacto do botão actual é **NC** (bloco Tracon NYAE-102, parafusos `1` e `2`).
-  Com um bloco **NO** (NYAE-101), trocar `PRESSED_LEVEL` para `LOW` em `src/main.cpp`.
+  Com um bloco **NO** (fecha ao premir, ex.: NYAE-101) compilar com o ambiente `*_no`
+  (`pio run -e esp32s3_no -t upload ...`), que define `BUTTON_NO` e muda `PRESSED_LEVEL` para `LOW`.
+  Gravar o ambiente errado deixa o botão preso no arranque (o contacto lê-se "premido" em repouso).
 - O LED azul da placa (GPIO 2) dá o feedback.
 - **ESP32-S3** (testado com a ESP32-S3 Super Mini, 4 MB de flash, porta `usbmodem`): ambiente
   `esp32s3`. O feedback usa o LED RGB da placa (`GPIO 48`, `LED_PIN_NUM` no `platformio.ini`).
@@ -53,7 +55,8 @@ Regravar o firmware não apaga essa configuração.
 pio device monitor --baud 115200      # Ctrl+C para sair
 ```
 
-Mensagens: `PREMIDO: a pedir replay`, `replay: POST <url> -> <código>`, `wifi: ligado, IP ...`.
+O replay dispara **ao soltar** o botão. Manter o botão premido **15 s** (com ele já a funcionar)
+abre o portal de configuração, sem gerar replay. Mensagens: `CLIQUE: a pedir replay`, `replay: POST <url> -> <código>`, `wifi: ligado, IP ...`.
 
 ## Limitações conhecidas
 
@@ -62,5 +65,5 @@ Mensagens: `PREMIDO: a pedir replay`, `replay: POST <url> -> <código>`, `wifi: 
   espera pela resposta, por isso não aceita outro toque nesse tempo.
 - O `POST /replay` do edge não tem autenticação; antes de ter botões em clientes convém um
   token partilhado.
-- Contacto NC: um fio solto lê-se como "premido" (o intervalo mínimo limita o estrago).
-  Para a versão final, usar um bloco NO.
+- Contacto NC: um fio solto ou partido lê-se como "premido": o botão fica preso no arranque
+  (LED fixo) ou dispara cliques falsos. Confirmar a cablagem antes de pôr o botão em campo.

@@ -71,6 +71,13 @@ Depois de um toque, o botão ignora novos toques durante 8 segundos.
 
 ## Voltar a configurar (mudou o Wi-Fi, o Pi ou a quadra)
 
+**Atalho, sem desligar da corrente:** com o botão já a funcionar, **mantém-no premido
+15 segundos**. O LED faz 5 piscadas rápidas e o portal abre (rede `P2R-Botao-XXXX`). O replay
+só dispara **ao soltar** o botão, por isso segurar até ao portal não gera replay. Se ninguém
+preencher o portal a tempo, o botão reinicia sozinho e volta ao funcionamento normal.
+
+Método alternativo (desliga e liga premido):
+
 1. **Desliga** o botão da corrente.
 2. **Carrega e mantém** o botão premido.
 3. Sem largar, **liga o carregador**, e continua a carregar uns **5 segundos**: o LED pisca

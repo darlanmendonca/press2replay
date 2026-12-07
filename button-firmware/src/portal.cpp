@@ -74,7 +74,7 @@ String page(const String& message = "") {
       "<input name=\"ssid\" list=\"nets\" required autocapitalize=\"none\" autocorrect=\"off\" value=\"" +
       escapeHtml(current.ssid) + "\"><datalist id=\"nets\">" + networkOptions + "</datalist>"
       "<label>Senha do Wi-Fi</label>"
-      "<input name=\"pass\" type=\"password\" autocomplete=\"off\" placeholder=\"" +
+      "<input name=\"pass\" type=\"text\" autocomplete=\"off\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" placeholder=\"" +
       String(current.ssid.length() ? "deixe vazio para manter a atual" : "") + "\">"
       "<label>Endereco do edge</label>"
       "<input name=\"edge\" required autocapitalize=\"none\" autocorrect=\"off\" placeholder=\"192.168.1.57\" value=\"" +
