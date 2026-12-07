@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { court, replay, venue } from "@/db/schema";
 import { PAGE_SIZE, clampPage, likePattern, offsetFor, pageCount } from "@/lib/admin-list";
@@ -70,4 +70,15 @@ export async function listVenueReplays(venueId: string, now = new Date()) {
     .from(replay)
     .where(and(eq(replay.venueId, venueId), visibleReplay(now)))
     .orderBy(desc(replay.createdAt));
+}
+
+// Quantos MOMENTOS (apertos do botao; um por clique, com um replay por camera)
+// ainda visiveis cada quadra do local tem. Quadra sem replays nao aparece no mapa.
+export async function countVenueMomentsByCourt(venueId: string, now = new Date()) {
+  const rows = await db
+    .select({ courtId: replay.courtId, moments: countDistinct(replay.momentId) })
+    .from(replay)
+    .where(and(eq(replay.venueId, venueId), visibleReplay(now)))
+    .groupBy(replay.courtId);
+  return new Map(rows.map((row) => [row.courtId, row.moments]));
 }
