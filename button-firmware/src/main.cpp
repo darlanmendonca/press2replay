@@ -7,6 +7,8 @@
 #include "portal.h"
 
 // Botao do Press2Replay: ao SOLTAR (clique), faz POST /replay/{courtId}[/{cameraId}] no edge.
+// Alem disso manda um heartbeat (POST /buttons/heartbeat) ao ligar e a cada 15 s, pro admin
+// ver se o botao esta vivo e com a quadra/camera certas (ver heartbeat() abaixo).
 //
 // Contacto: um lado no GPIO 4 e o outro no GND, com pull-up interno.
 //  - NC (abre ao premir, o bloco NYAE-102): solto = LOW, premido = HIGH.
@@ -34,6 +36,13 @@ constexpr uint32_t WIFI_TIMEOUT_MS = 15000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 25000;  // o edge so responde depois do pos-roll e do upload
 constexpr uint16_t DEFAULT_EDGE_PORT = 3000;
 constexpr const char* MDNS_HOSTNAME = "p2r-button";
+constexpr const char* FW_VERSION = "1.1.0";
+
+// Heartbeat: "estou vivo e configurado assim" pro edge (POST /buttons/heartbeat), logo
+// ao ligar e a cada HEARTBEAT_MS. O edge confere a quadra/camera com as dele e o admin
+// mostra o estado. Timeout curto: o pedido bloqueia o loop (um clique so e lido depois).
+constexpr uint32_t HEARTBEAT_MS = 15000;
+constexpr uint32_t HEARTBEAT_TIMEOUT_MS = 2000;
 
 Config config;
 bool stableState;
@@ -44,6 +53,18 @@ uint32_t pressStart = 0;  // instante em que o botao foi premido (para o toque l
 bool holding = false;     // true so depois de ver o botao ser premido (nao se ja estava premido ao ligar)
 bool everTriggered = false;
 bool mdnsStarted = false;
+
+// Ultimo clique (status HTTP que o edge devolveu; <= 0 = nem chegou la), pro heartbeat.
+bool hasClick = false;
+int lastClickCode = 0;
+uint32_t lastClickAt = 0;
+
+// Resultado do ultimo heartbeat (o LED so reage a mudancas, pra nao piscar sempre).
+enum HeartbeatResult : uint8_t { HB_NONE, HB_OK, HB_CONFIG, HB_UNREACHABLE };
+HeartbeatResult lastHeartbeat = HB_NONE;
+uint32_t nextHeartbeat = 0;
+String cachedHost;  // IP do edge ja resolvido (evita uma consulta mDNS de 3 s a cada batida)
+uint16_t cachedPort = 0;
 
 bool isPressed() { return digitalRead(BUTTON_PIN) == PRESSED_LEVEL; }
 
@@ -119,6 +140,9 @@ void sendReplay() {
   String host;
   uint16_t port;
   if (!connectWifi() || !resolveEdge(host, port)) {
+    hasClick = true;
+    lastClickCode = -1;
+    lastClickAt = millis();
     blink(6, 80);
     return;
   }
@@ -133,9 +157,72 @@ void sendReplay() {
   if (code > 0) Serial.println(http.getString());
   http.end();
   ledSet(false);
+  hasClick = true;
+  lastClickCode = code;
+  lastClickAt = millis();
   if (code >= 200 && code < 300) {
     blink(3, 300);
   } else {
+    blink(6, 80);
+  }
+}
+
+String jsonEscape(const String& in) {
+  String out;
+  for (size_t i = 0; i < in.length(); i++) {
+    const char c = in[i];
+    if (c == '"' || c == '\\') out += '\\';
+    if (c >= ' ') out += c;
+  }
+  return out;
+}
+
+// Sem bloquear: so tenta se o Wi-Fi esta ligado (o ESP32 reconecta sozinho em segundo plano).
+HeartbeatResult sendHeartbeat() {
+  if (WiFi.status() != WL_CONNECTED) return HB_UNREACHABLE;
+  if (!cachedHost.length() && !resolveEdge(cachedHost, cachedPort)) return HB_UNREACHABLE;
+
+  String body = "{\"buttonId\":\"" + deviceId() + "\",\"court\":\"" + jsonEscape(config.court) + "\",\"camera\":\"" +
+                jsonEscape(config.camera) + "\",\"fw\":\"" + FW_VERSION + "\",\"rssi\":" + String(WiFi.RSSI()) +
+                ",\"uptimeSeconds\":" + String(millis() / 1000) + ",\"pressed\":" + (isPressed() ? "true" : "false") +
+                ",\"lastClick\":";
+  if (hasClick) {
+    body += "{\"code\":" + String(lastClickCode) + ",\"ageSeconds\":" + String((millis() - lastClickAt) / 1000) + "}";
+  } else {
+    body += "null";
+  }
+  body += "}";
+
+  HTTPClient http;
+  http.setConnectTimeout(HEARTBEAT_TIMEOUT_MS);
+  http.setTimeout(HEARTBEAT_TIMEOUT_MS);
+  http.begin("http://" + cachedHost + ":" + cachedPort + "/buttons/heartbeat");
+  http.addHeader("Content-Type", "application/json");
+  const int code = http.POST(body);
+  const String reply = code > 0 ? http.getString() : "";
+  http.end();
+  Serial.printf("heartbeat: %d %s\n", code, reply.c_str());
+
+  if (code == 200) return HB_OK;
+  // 404 com UNKNOWN_*: o edge nao conhece a quadra/camera deste botao. (Um 404 sem isso
+  // e um edge antigo, sem a rota: conta como inacessivel, nao como config errada.)
+  if (code == 404 && reply.indexOf("UNKNOWN_") >= 0) return HB_CONFIG;
+  if (code <= 0) cachedHost = "";  // sem resposta: o IP pode ter mudado, resolve de novo
+  return HB_UNREACHABLE;
+}
+
+// LED: 2 piscadas lentas = o edge aceitou esta configuracao; 10 rapidas = quadra/camera
+// que o edge nao conhece (corrigir no portal); 6 rapidas = edge inacessivel. Aparece ao
+// ligar e quando muda; enquanto a config continua errada, 3 piscadas a cada batida.
+void heartbeat() {
+  const HeartbeatResult result = sendHeartbeat();
+  const bool changed = result != lastHeartbeat;
+  lastHeartbeat = result;
+  if (result == HB_OK) {
+    if (changed) blink(2, 300);
+  } else if (result == HB_CONFIG) {
+    blink(changed ? 10 : 3, 70);
+  } else if (changed) {
     blink(6, 80);
   }
 }
@@ -171,6 +258,7 @@ void setup() {
   stableState = lastReading = digitalRead(BUTTON_PIN);
   connectWifi();
   Serial.println("p2r-button: pronto");
+  nextHeartbeat = millis();  // o 1.o heartbeat sai logo: uma config errada aparece ao ligar
 }
 
 void loop() {
@@ -193,6 +281,15 @@ void loop() {
       stableState = lastReading = digitalRead(BUTTON_PIN);
       lastChange = millis();
     }
+  }
+
+  // Heartbeat (so com o botao em repouso: o pedido bloqueia por instantes).
+  if (!holding && stableState != PRESSED_LEVEL && (int32_t)(millis() - nextHeartbeat) >= 0) {
+    heartbeat();
+    nextHeartbeat = millis() + HEARTBEAT_MS;
+    // O heartbeat bloqueou o loop: descarta qualquer mudanca do pino durante ele.
+    stableState = lastReading = digitalRead(BUTTON_PIN);
+    lastChange = millis();
   }
 
   // Toque longo: abre o portal (antes de soltar, por isso nao dispara replay).
