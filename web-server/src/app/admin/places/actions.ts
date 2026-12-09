@@ -1,12 +1,13 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { court, venue } from "@/db/schema";
 import { flagsOf, isDownloadMode } from "@/lib/download-mode";
 import { generateEdgeKey, hashEdgeKey } from "@/lib/edge-auth";
+import { FRIENDLY_ID_MAX, FRIENDLY_ID_PATTERN, slugify } from "@/lib/slug";
 import { parseSport } from "@/lib/sports";
 import { ID_PATTERN } from "@/lib/storage";
 import { requireAdmin } from "@/lib/session";
@@ -23,6 +24,46 @@ const RESERVED_ERROR = "Este id está reservado. Escolha outro.";
 function field(formData: FormData, name: string) {
   const value = formData.get(name);
   return typeof value === "string" ? value.trim() : "";
+}
+
+// Apelido da quadra na URL (friendlyId). Vazio = o nome em slug. Tem de ser unico no
+// local E diferente do id de OUTRA quadra (senao /replays/{local}/{x} seria ambiguo).
+// `ownId` e a quadra que esta a ser editada (o apelido pode ser igual ao id dela).
+async function resolveFriendlyId(
+  venueId: string,
+  name: string,
+  raw: string,
+  ownId: string | null,
+): Promise<{ friendlyId: string } | { error: string }> {
+  const friendlyId = raw || slugify(name);
+  if (!friendlyId) {
+    return { error: "Não consegui gerar o apelido a partir do nome: escreva um (letras e números)." };
+  }
+  if (friendlyId.length > FRIENDLY_ID_MAX || !FRIENDLY_ID_PATTERN.test(friendlyId)) {
+    return { error: "Apelido inválido: use minúsculas, números e - entre palavras (ex.: quadra-1)." };
+  }
+  const others = ownId === null ? undefined : ne(court.id, ownId);
+  const [clash] = await db
+    .select({ id: court.id, friendlyId: court.friendlyId })
+    .from(court)
+    .where(
+      and(
+        eq(court.venueId, venueId),
+        others,
+        // outra quadra com este apelido, ou com este valor como id
+        or(eq(court.friendlyId, friendlyId), eq(court.id, friendlyId)),
+      ),
+    )
+    .limit(1);
+  if (clash) {
+    return {
+      error:
+        clash.friendlyId === friendlyId
+          ? "Já existe uma quadra com este apelido neste place."
+          : "Este apelido é o id de outra quadra deste place. Escolha outro.",
+    };
+  }
+  return { friendlyId };
 }
 
 // O driver pode lancar o erro do Postgres direto ou embrulhado pelo Drizzle (`cause`).
@@ -96,10 +137,22 @@ export async function createCourtAction(
     .limit(1);
   if (!exists) return { error: "Place não encontrado." };
 
+  // O id novo tambem nao pode ser o apelido de outra quadra (mesma ambiguidade, ao contrario).
+  const [idTaken] = await db
+    .select({ id: court.id })
+    .from(court)
+    .where(and(eq(court.venueId, venueId), eq(court.friendlyId, id)))
+    .limit(1);
+  if (idTaken) return { error: "Este id já é o apelido de outra quadra deste place. Escolha outro." };
+
+  const resolved = await resolveFriendlyId(venueId, name, field(formData, "friendlyId"), null);
+  if ("error" in resolved) return resolved;
+  // Quadra nova: o id nao conta como "outra quadra", mas um apelido igual ao proprio id e valido.
+
   try {
-    await db.insert(court).values({ venueId, id, name, sport });
+    await db.insert(court).values({ venueId, id, name, sport, friendlyId: resolved.friendlyId });
   } catch (err) {
-    if (isUniqueViolation(err)) return { error: "Este place já tem uma quadra com esse id." };
+    if (isUniqueViolation(err)) return { error: "Este place já tem uma quadra com esse id ou apelido." };
     throw err;
   }
   revalidatePath("/admin/places");
@@ -120,13 +173,23 @@ export async function updateCourtAction(
     return { error: "Indique o nome da quadra (até 120 caracteres)." };
   if (!sport) return { error: "Escolha o esporte padrão." };
 
-  const updated = await db
-    .update(court)
-    .set({ name, sport })
-    .where(and(eq(court.venueId, venueId), eq(court.id, courtId)))
-    .returning({ id: court.id });
+  const resolved = await resolveFriendlyId(venueId, name, field(formData, "friendlyId"), courtId);
+  if ("error" in resolved) return resolved;
+
+  let updated;
+  try {
+    updated = await db
+      .update(court)
+      .set({ name, sport, friendlyId: resolved.friendlyId })
+      .where(and(eq(court.venueId, venueId), eq(court.id, courtId)))
+      .returning({ id: court.id });
+  } catch (err) {
+    if (isUniqueViolation(err)) return { error: "Já existe uma quadra com este apelido neste place." };
+    throw err;
+  }
   if (updated.length === 0) return { error: "Quadra não encontrada." };
   revalidatePath(`/admin/places/${venueId}`);
+  revalidatePath(`/replays/${venueId}`, "layout");
   redirect(`/admin/places/${venueId}`);
 }
 

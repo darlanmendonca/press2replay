@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   },
   // Upload dos logos pelo admin (Server Action): imagens de ate 1 MB + multipart.
   experimental: { serverActions: { bodySizeLimit: "2mb" } },
+  // A lista de quadras do local passou de /clubes/{id} para /replays/{id}: links antigos seguem valendo.
+  async redirects() {
+    return [{ source: "/clubes/:venueId", destination: "/replays/:venueId", permanent: true }];
+  },
 };
 
 export default nextConfig;

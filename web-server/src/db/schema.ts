@@ -158,13 +158,19 @@ export const court = pgTable(
     id: text("id").notNull(),
     name: text("name").notNull(),
     sport: text("sport").notNull(),
+    // Apelido na URL publica (/replays/{venue}/{friendlyId}), alem do `id` (que continua
+    // valendo e e o do QR impresso). Editavel; unico no local (varios null podem coexistir).
+    friendlyId: text("friendly_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [primaryKey({ columns: [table.venueId, table.id] })],
+  (table) => [
+    primaryKey({ columns: [table.venueId, table.id] }),
+    unique("court_venue_friendly_id_unique").on(table.venueId, table.friendlyId),
+  ],
 );
 
 // Places a que cada utilizador staff tem acesso (muitos-para-muitos: um staff

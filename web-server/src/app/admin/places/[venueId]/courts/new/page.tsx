@@ -31,7 +31,7 @@ async function NewCourtContent({
     <>
       <PageHeader
         title="Nova quadra"
-        description={`Em ${venue.name}. O QR da quadra aponta para /replays/${venue.id}/<id>.`}
+        description={`Em ${venue.name}. O QR da quadra aponta para /replays/${venue.id}/<id>; o apelido é um segundo endereço, mais legível.`}
         back={{ href: `/admin/places/${venue.id}`, label: venue.name }}
       />
       <CourtForm venueId={venue.id} />

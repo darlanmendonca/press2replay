@@ -26,7 +26,7 @@ import { requireAdmin } from "@/lib/session";
 import { SPORT_LABELS, type Sport } from "@/lib/sports";
 import { ID_PATTERN } from "@/lib/storage";
 import { listSponsors } from "@/lib/sponsors";
-import { getVenue, listCourts } from "@/lib/venues";
+import { courtPublicPath, getVenue, listCourts } from "@/lib/venues";
 import { PageHeader } from "../../_components/page-header";
 import { AutoRefresh } from "./auto-refresh";
 import { EdgeKeyPanel } from "./edge-key-panel";
@@ -164,7 +164,7 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
                   </TableRow>
                 ) : (
                   courts.map((c) => {
-                    const publicPath = `/replays/${venue.id}/${c.id}`;
+                    const publicPath = courtPublicPath(venue.id, c);
                     return (
                       <TableRow key={c.id} className="relative cursor-pointer">
                         <TableCell className="font-medium">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { FRIENDLY_ID_MAX, slugify } from "@/lib/slug";
 import { SPORTS, SPORT_LABELS } from "@/lib/sports";
 import { FormCard } from "../../_components/form-card";
 import { FormError } from "../../_components/form-error";
@@ -26,8 +27,13 @@ export function CourtForm({
   court,
 }: {
   venueId: string;
-  court?: { id: string; name: string; sport: string };
+  court?: { id: string; name: string; sport: string; friendlyId: string | null };
 }) {
+  const [name, setName] = useState(court?.name ?? "");
+  // O apelido acompanha o nome ate ser editado a mao. Quadra ja existente (com apelido):
+  // nao muda sozinho, para nao quebrar links partilhados por engano.
+  const [friendlyId, setFriendlyId] = useState(court ? (court.friendlyId ?? slugify(court.name)) : "");
+  const [friendlyTouched, setFriendlyTouched] = useState(Boolean(court?.friendlyId));
   const [state, formAction, pending] = useActionState(
     court ? updateCourtAction.bind(null, venueId, court.id) : createCourtAction.bind(null, venueId),
     initialState,
@@ -68,8 +74,33 @@ export function CourtForm({
               required
               maxLength={120}
               placeholder="Quadra 1"
-              defaultValue={court?.name}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (!friendlyTouched) setFriendlyId(slugify(e.target.value));
+              }}
             />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="friendlyId">Apelido na URL</FieldLabel>
+            <Input
+              id="friendlyId"
+              name="friendlyId"
+              maxLength={FRIENDLY_ID_MAX}
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              title="Minúsculas, números e - entre palavras"
+              placeholder="quadra-1"
+              value={friendlyId}
+              onChange={(e) => {
+                setFriendlyTouched(true);
+                setFriendlyId(e.target.value);
+              }}
+              className="font-mono"
+            />
+            <FieldDescription>
+              /replays/{venueId}/{friendlyId || "apelido"} — o mesmo conteúdo do endereço pelo id.
+              {court && " Mudar o apelido deixa de funcionar nos links antigos que o usavam (o id e o QR seguem valendo)."}
+            </FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="sport">Esporte padrão</FieldLabel>

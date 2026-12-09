@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   const amountCents = plan === "single" ? SINGLE_PRICE_CENTS : PACK_PRICE_CENTS;
   const purchaseId = randomUUID();
   const base = process.env.APP_URL ?? request.nextUrl.origin;
-  const back = `${base}/replays/${venueId}/${courtId}`;
+  const back = `${base}/replays/${venueId}/${court.friendlyId ?? court.id}`; // o apelido, sem passar pelo redirect do id
 
   // Stripe Tax Basic: o preco ja inclui o IVA (tax_behavior "inclusive") e o Stripe
   // calcula o imposto dentro dele. Exige o Stripe Tax ativo no Dashboard (morada fiscal e

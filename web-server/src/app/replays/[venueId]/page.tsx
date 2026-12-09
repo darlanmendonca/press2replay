@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { REPLAY_TTL_MINUTES } from "@/lib/replays";
 import { ID_PATTERN } from "@/lib/storage";
-import { countVenueMomentsByCourt, getVenue, listCourts } from "@/lib/venues";
+import { countVenueMomentsByCourt, courtPublicPath, getVenue, listCourts } from "@/lib/venues";
 
-// /clubes/{venueId}: porta de entrada de um local. Lista as quadras em cards e cada
+// /replays/{venueId}: porta de entrada de um local. Lista as quadras em cards e cada
 // um leva aos replays da quadra (/replays/{venueId}/{courtId}, o mesmo destino do QR
 // do botao). Publica, como a pagina da quadra: so le o que o publico ja pode ver.
-export default function ClubPage({ params }: PageProps<"/clubes/[venueId]">) {
+export default function ClubPage({ params }: PageProps<"/replays/[venueId]">) {
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-6 py-8">
       <p className="text-sm font-extrabold">
@@ -22,7 +22,7 @@ export default function ClubPage({ params }: PageProps<"/clubes/[venueId]">) {
   );
 }
 
-async function ClubCourts({ params }: Pick<PageProps<"/clubes/[venueId]">, "params">) {
+async function ClubCourts({ params }: Pick<PageProps<"/replays/[venueId]">, "params">) {
   const { venueId } = await params;
   if (!ID_PATTERN.test(venueId)) notFound();
 
@@ -55,7 +55,7 @@ async function ClubCourts({ params }: Pick<PageProps<"/clubes/[venueId]">, "para
             return (
               <li key={court.id}>
                 <Link
-                  href={`/replays/${venueId}/${court.id}`}
+                  href={courtPublicPath(venueId, court)}
                   className="group block h-full rounded-2xl border border-border bg-surface p-5 transition-colors hover:border-brand focus-visible:border-brand focus-visible:outline-none"
                 >
                   <span className="inline-block rounded-full border border-brand px-3 py-1 text-xs font-bold text-brand">

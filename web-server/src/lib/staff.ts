@@ -116,7 +116,13 @@ export async function listVenuesForStaff(staffId: string) {
   if (venues.length === 0) return [];
 
   const courts = await db
-    .select({ venueId: court.venueId, id: court.id, name: court.name, sport: court.sport })
+    .select({
+      venueId: court.venueId,
+      id: court.id,
+      friendlyId: court.friendlyId,
+      name: court.name,
+      sport: court.sport,
+    })
     .from(court)
     .where(
       inArray(

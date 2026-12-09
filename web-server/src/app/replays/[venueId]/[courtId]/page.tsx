@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CheckoutBanner } from "@/components/checkout-banner";
 import { MomentCard } from "@/components/moment-card";
@@ -10,19 +10,19 @@ import { purchaseCovers } from "@/lib/purchases";
 import { groupMoments, momentCardProps } from "@/lib/moments";
 import { listRecentReplays, REPLAY_TTL_MINUTES } from "@/lib/replays";
 import { ID_PATTERN } from "@/lib/storage";
-import { getCourt, getVenue } from "@/lib/venues";
+import { courtPublicPath, getCourtByRef, getVenue } from "@/lib/venues";
 
-// /replays/{venueId}/{courtId}: destino do QR fixo do botao da quadra. Publica
+// /replays/{venueId}/{courtId ou friendlyId}: destino do QR fixo do botao da quadra. Publica
 // (o jogador chega pelo telemovel, sem login) e so le replays desta quadra,
 // dentro do TTL.
-export default function CourtPage({ params }: PageProps<"/replays/[venueId]/[courtId]">) {
+export default function CourtPage({ params, searchParams }: PageProps<"/replays/[venueId]/[courtId]">) {
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-6 py-8">
       <p className="text-sm font-extrabold">
         press2<span className="text-brand">replay</span>
       </p>
       <Suspense fallback={<p className="mt-8 text-muted">A carregar…</p>}>
-        <CourtReplays params={params} />
+        <CourtReplays params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -30,13 +30,28 @@ export default function CourtPage({ params }: PageProps<"/replays/[venueId]/[cou
 
 async function CourtReplays({
   params,
-}: Pick<PageProps<"/replays/[venueId]/[courtId]">, "params">) {
-  const { venueId, courtId } = await params;
-  if (!ID_PATTERN.test(venueId) || !ID_PATTERN.test(courtId)) notFound();
+  searchParams,
+}: Pick<PageProps<"/replays/[venueId]/[courtId]">, "params" | "searchParams">) {
+  const { venueId, courtId: courtRef } = await params;
+  if (!ID_PATTERN.test(venueId) || !ID_PATTERN.test(courtRef)) notFound();
 
-  // Local/quadra desconhecidos (ou digitados errado no QR): 404.
-  const court = await getCourt(venueId, courtId);
+  // A URL traz o id OU o friendlyId da quadra. Local/quadra desconhecidos (ou
+  // digitados errado no QR): 404. Dai em diante tudo usa o id real.
+  const court = await getCourtByRef(venueId, courtRef);
   if (!court) notFound();
+  const courtId = court.id;
+
+  // A quadra tem apelido e a URL veio pelo id (o QR impresso): leva para o endereco
+  // com apelido, que e o que se partilha. A query segue junto (o retorno do Stripe
+  // traz ?checkout=...&session_id=...). Temporario (307): o apelido pode mudar.
+  if (court.friendlyId && courtRef !== court.friendlyId) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(await searchParams)) {
+      for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, v);
+    }
+    const qs = query.size > 0 ? `?${query}` : "";
+    redirect(`${courtPublicPath(venueId, court)}${qs}`);
+  }
 
   await connection(); // depende da hora atual (janela de expiracao): sempre dinamico
   const [replays, venue] = await Promise.all([

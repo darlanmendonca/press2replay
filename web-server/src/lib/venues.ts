@@ -63,6 +63,24 @@ export async function getCourt(venueId: string, courtId: string) {
   return row ?? null;
 }
 
+// A quadra de uma URL publica: `ref` e o id OU o friendlyId. Se os dois casarem com
+// quadras diferentes (as acoes de admin impedem, mas por garantia) o id vence.
+export async function getCourtByRef(venueId: string, ref: string) {
+  const [row] = await db
+    .select()
+    .from(court)
+    .where(and(eq(court.venueId, venueId), or(eq(court.id, ref), eq(court.friendlyId, ref))))
+    .orderBy(sql`(${court.id} = ${ref}) desc`)
+    .limit(1);
+  return row ?? null;
+}
+
+// Caminho publico da quadra: o apelido, se ela tem (e o que se partilha); senao o id.
+// O QR impresso continua com o id, que segue valendo.
+export function courtPublicPath(venueId: string, c: { id: string; friendlyId: string | null }) {
+  return `/replays/${venueId}/${c.friendlyId ?? c.id}`;
+}
+
 // Replays ainda validos (dentro do TTL) de todas as quadras do local.
 export async function listVenueReplays(venueId: string, now = new Date()) {
   return db

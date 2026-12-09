@@ -34,7 +34,7 @@ async function EditCourtContent({
         description={<span className="font-mono text-sm">{court.id}</span>}
         back={{ href: `/admin/places/${venue.id}`, label: venue.name }}
       />
-      <CourtForm venueId={venue.id} court={{ id: court.id, name: court.name, sport: court.sport }} />
+      <CourtForm venueId={venue.id} court={{ id: court.id, name: court.name, sport: court.sport, friendlyId: court.friendlyId }} />
     </>
   );
 }

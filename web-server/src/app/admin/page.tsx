@@ -8,6 +8,7 @@ import { isAdmin } from "@/lib/roles";
 import { requireStaff } from "@/lib/session";
 import { SPORT_LABELS, type Sport } from "@/lib/sports";
 import { listVenuesForStaff } from "@/lib/staff";
+import { courtPublicPath } from "@/lib/venues";
 import { CourtCodeButton } from "./_components/court-code-button";
 
 export default function AdminPage() {
@@ -104,7 +105,7 @@ async function StaffHome({ staffId }: { staffId: string }) {
                     <CardHeader>
                       <CardTitle className="text-lg font-bold">
                         <a
-                          href={`/replays/${v.id}/${c.id}`}
+                          href={courtPublicPath(v.id, c)}
                           target="_blank"
                           rel="noreferrer"
                           className="after:absolute after:inset-0 after:content-[''] hover:text-brand"
