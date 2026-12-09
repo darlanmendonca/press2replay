@@ -3,7 +3,7 @@ import { Camera, cameraKey, config, getCameras } from '../config';
 import { getSegments, getLastSegmentEnd } from '../utils/chunkStore';
 import { Segmenter } from '../ingest/segmenter';
 
-function cameraStatus(camera: Camera, segmenter: Segmenter | undefined) {
+export function cameraStatus(camera: Camera, segmenter: Segmenter | undefined) {
   const segments = getSegments(camera);
   const oldest = segments[0];
   const lastEnd = getLastSegmentEnd(segments);

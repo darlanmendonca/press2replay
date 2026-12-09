@@ -273,6 +273,14 @@ export const config = {
   edgeApiKey: process.env.EDGE_API_KEY || '',
   venueId: process.env.VENUE_ID || '',
 
+  // Heartbeat pro web-server (POST /api/edge/heartbeat): o estado das cameras
+  // aparece no admin do place, e a ausencia dele mostra que o edge caiu. Precisa
+  // dos mesmos WEB_SERVER_URL/EDGE_API_KEY do upload. 0 desliga.
+  heartbeatIntervalSeconds: int(process.env.HEARTBEAT_INTERVAL_SECONDS, 30),
+
+  // Botao sem batida ha mais que isto = offline (o botao bate a cada 15 s: 3 perdidas).
+  buttonOfflineAfterSeconds: int(process.env.BUTTON_OFFLINE_AFTER_SECONDS, 45),
+
   // Quantos replays com upload falho ficam guardados por camera (em
   // output/{courtId}) pra retry manual. O upload bem-sucedido apaga o mp4 e o
   // spritesheet locais na hora - isso aqui e so um limite pro que fica

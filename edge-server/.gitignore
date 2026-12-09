@@ -11,3 +11,6 @@ output/*
 
 # cameras.json tem as URLs RTSP (com a senha da camera): so no edge; use cameras.example.json de modelo
 cameras.json
+
+# estado dos botoes que ja deram sinal (services/buttonRegistry.ts)
+buttons-state.json
