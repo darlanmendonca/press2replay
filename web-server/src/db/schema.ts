@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -357,3 +358,14 @@ export const purchase = pgTable(
 );
 
 export type Purchase = typeof purchase.$inferSelect;
+
+// Ultimo heartbeat do edge de cada local (uma linha por local, sobrescrita a cada
+// batida). `snapshot` e o JSON enviado pelo edge (ver src/lib/edge-health.ts); se
+// o edge esta offline sai de `reportedAt`, calculado ao ler.
+export const venueHealth = pgTable("venue_health", {
+  venueId: text("venue_id")
+    .primaryKey()
+    .references(() => venue.id, { onDelete: "cascade" }),
+  reportedAt: timestamp("reported_at", { withTimezone: true }).notNull(),
+  snapshot: jsonb("snapshot").notNull(),
+});

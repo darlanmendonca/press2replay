@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getEdgeHealth } from "@/lib/edge-health";
 import { DOWNLOAD_MODE_LABELS, downloadModeOf } from "@/lib/download-mode";
 import { requireAdmin } from "@/lib/session";
 import { SPORT_LABELS, type Sport } from "@/lib/sports";
@@ -27,7 +28,9 @@ import { ID_PATTERN } from "@/lib/storage";
 import { listSponsors } from "@/lib/sponsors";
 import { getVenue, listCourts } from "@/lib/venues";
 import { PageHeader } from "../../_components/page-header";
+import { AutoRefresh } from "./auto-refresh";
 import { EdgeKeyPanel } from "./edge-key-panel";
+import { HealthPanel } from "./health-panel";
 import { SponsorsPanel } from "./sponsors-panel";
 
 export default function VenuePage({ params }: PageProps<"/admin/places/[venueId]">) {
@@ -54,7 +57,11 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
   if (!venue) notFound();
 
   const mode = downloadModeOf(venue);
-  const [courts, sponsors] = await Promise.all([listCourts(venueId), listSponsors(venueId)]);
+  const [courts, sponsors, health] = await Promise.all([
+    listCourts(venueId),
+    listSponsors(venueId),
+    getEdgeHealth(venueId),
+  ]);
 
   return (
     <>
@@ -78,6 +85,22 @@ async function VenueContent({ params }: Pick<PageProps<"/admin/places/[venueId]"
             {DOWNLOAD_MODE_LABELS[mode]}
           </Badge>
         </p>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Estado do local</CardTitle>
+            <CardDescription>
+              Edge e câmeras, segundo o último heartbeat (atualiza sozinho a cada 15 s).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <HealthPanel
+              health={health}
+              courts={courts.map((c) => ({ id: c.id, name: c.name }))}
+            />
+            <AutoRefresh seconds={15} />
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>
