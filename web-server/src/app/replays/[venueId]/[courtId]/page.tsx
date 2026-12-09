@@ -82,7 +82,10 @@ async function CourtReplays({
         {[court.sport, court.name].map((label, i) => (
           <li
             key={i}
-            className="rounded-full border border-brand px-3 py-1 text-xs font-bold text-brand"
+            // 1.a etiqueta = esporte (guardado em minusculas): so ele leva a 1.a letra maiuscula.
+            className={`rounded-full border border-brand px-3 py-1 text-xs font-bold text-brand ${
+              i === 0 ? "first-letter:uppercase" : ""
+            }`}
           >
             {label}
           </li>

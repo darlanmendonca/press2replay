@@ -58,7 +58,7 @@ async function ClubCourts({ params }: Pick<PageProps<"/replays/[venueId]">, "par
                   href={courtPublicPath(venueId, court)}
                   className="group block h-full rounded-2xl border border-border bg-surface p-5 transition-colors hover:border-brand focus-visible:border-brand focus-visible:outline-none"
                 >
-                  <span className="inline-block rounded-full border border-brand px-3 py-1 text-xs font-bold text-brand">
+                  <span className="inline-block rounded-full border border-brand px-3 py-1 text-xs font-bold text-brand first-letter:uppercase">
                     {court.sport}
                   </span>
                   <h2 className="mt-3 text-xl font-extrabold">{court.name}</h2>
